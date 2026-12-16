@@ -285,6 +285,11 @@ function glyph(ch,H,t,fn,lw,tw){
         if(on(x+1,y+1)&&!on(x+1,y)&&!on(x,y+1))seg(x,y,x+1,y+1);
         if(on(x-1,y+1)&&!on(x-1,y)&&!on(x,y+1))seg(x,y,x-1,y+1);
       }
+      if(big&&fn==='r'&&ch==='W'){
+        // Die Spitze ist schmaler als die doppelten Retro-Striche.
+        const inset=Math.floor((w-t)/2);
+        for(let y=P(3);y<P(4);y++)bits.fill(1,y*w+inset,(y+1)*w-inset);
+      }
       res={w,b:bits};
     }
   }
