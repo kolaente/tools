@@ -38,6 +38,9 @@ h1{font:800 clamp(32px,6vw,46px)/1.05 Archivo,system-ui,sans-serif;margin:0 0 8p
 .ctl h2,.chart h2{font:800 20px/1.2 Archivo,system-ui,sans-serif;margin:0}
 .lbl{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
 textarea{width:100%;font:600 18px/1.35 Archivo,system-ui,sans-serif;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;text-transform:uppercase}
+.motifs{display:flex;gap:6px}
+.motifs button{flex:none;padding:0 9px}
+.motifs button:disabled{opacity:.5;cursor:default}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .num{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
 .num button{flex:none;width:42px;height:44px;border:0;background:transparent;color:var(--ink);font:600 21px/1 Archivo,system-ui,sans-serif;cursor:pointer}
@@ -55,6 +58,13 @@ select{width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;
 <main class="app">
 <section class="ctl" aria-label="Einstellungen">
 <h2>Einstellungen</h2>
+<div><label class="lbl" for="motif">Motiv</label>
+<div class="motifs">
+<select id="motif"></select>
+<button class="btn" type="button" id="newMotif">+ Neu</button>
+<button class="btn" type="button" id="deleteMotif">Löschen</button>
+</div>
+<p class="msg" id="storageError" role="alert"></p></div>
 <div><label class="lbl" for="txt">Text (Enter = neue Zeile)</label><textarea id="txt" rows="3" spellcheck="false" autocapitalize="characters"></textarea></div>
 <div><span class="lbl" id="fn_l">Schriftart</span>
 <div class="al" id="fnp" role="group" aria-labelledby="fn_l"><button type="button" data-fn="s">Schlicht</button><button type="button" data-fn="b">Block</button><button type="button" data-fn="r">Retro</button></div></div>
@@ -160,12 +170,29 @@ const F5={A:'.#./#.#/###/#.#/#.#',B:'##./#.#/##./#.#/##.',C:'.##/#../#../#../.##
 
 const FIELDS=[['w','Maschen (Breite)',5,400],['h','Schrifthöhe (Rippen)',5,60],['lw','Buchstabenbreite (0 = auto)',0,80],['sw','Strichstärke',1,12],['ls','Buchstabenabstand',0,12],['ws','Wortabstand',1,30],['lg','Zeilenabstand (Rippen)',0,40],['rm','Randmaschen je Seite',0,10],['mt','Leerrippen oben',0,60],['mb','Leerrippen unten',0,60]];
 const DEF={txt:'Liebe Wolle',fn:'s',w:40,h:7,lw:0,sw:1,ls:1,ws:3,lg:3,mt:3,mb:3,rm:1,al:'c',row:1,view:'f',auto:true,cell:0};
-const KEY='strickschrift-v1';
-let S=Object.assign({},DEF);
-try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s==='object')S=Object.assign(S,s)}catch(e){}
-if(!['l','c','r','j'].includes(S.al))S.al='c';
-if(!['s','b','r'].includes(S.fn))S.fn='s';
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const KEY='strickschrift-v2';
+function loadMotifs(){
+  try{
+    const data=JSON.parse(localStorage.getItem(KEY));
+    if(Array.isArray(data?.motifs)&&data.motifs.length&&data.motifs.every(m=>typeof m?.txt==='string')){
+      return {motifs:data.motifs,active:Number.isInteger(data.active)?clamp(data.active,0,data.motifs.length-1):0};
+    }
+    const old=JSON.parse(localStorage.getItem('strickschrift-v1'));
+    if(typeof old?.txt==='string')return {motifs:[old],active:0};
+  }catch(e){}
+  return {motifs:[{...DEF}],active:0};
+}
+let {motifs,active}=loadMotifs();
+let S;
+const motifLabel=(m,i)=>(i+1)+' · '+(m.txt.trim().replace(/\s+/g,' ').slice(0,40)||'Ohne Text');
+function save(){
+  try{
+    localStorage.setItem(KEY,JSON.stringify({motifs,active}));
+    $('storageError').textContent='';
+  }catch(e){
+    $('storageError').textContent='Motive konnten nicht lokal gespeichert werden.';
+  }
+}
 
 /* Schriftarten: Skelette, je Font nur die Zeichen, die vom Grundfont abweichen */
 const FB={C:'.####/#..../#..../#..../#..../#..../.####',G:'.####/#..../#..../#..##/#...#/#...#/.####',J:'....#/....#/....#/....#/....#/#...#/.###.',M:'.###./#.#.#/#.#.#/#.#.#/#.#.#/#.#.#/#.#.#',N:'####./#...#/#...#/#...#/#...#/#...#/#...#',R:'####./#...#/#...#/####./#...#/#...#/#...#',W:'#.#.#/#.#.#/#.#.#/#.#.#/#.#.#/#.#.#/.###.',Y:'#...#/#...#/#...#/.###./..#../..#../..#..'};
@@ -326,7 +353,7 @@ const redraw=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
 /* ---------- UI ---------- */
 $('fields').innerHTML=FIELDS.map(([k,l])=>`<div><label class="lbl" for="f_${k}">${l}</label><div class="num"><button type="button" data-k="${k}" data-d="-1" aria-label="${l} weniger">−</button><input id="f_${k}" type="number" inputmode="numeric"><button type="button" data-k="${k}" data-d="1" aria-label="${l} mehr">+</button></div></div>`).join('');
 FIELDS.forEach(([k,,mn,mx])=>{
-  const el=$('f_'+k);el.min=mn;el.max=mx;el.value=S[k]=clamp(+S[k]||DEF[k],mn,mx);
+  const el=$('f_'+k);el.min=mn;el.max=mx;
   el.addEventListener('input',()=>{const v=parseInt(el.value,10);if(!isNaN(v)){S[k]=clamp(v,mn,mx);soon()}});
   el.addEventListener('change',()=>{el.value=S[k]});
 });
@@ -334,12 +361,15 @@ $('fields').addEventListener('click',e=>{
   const b=e.target.closest('button[data-k]');if(!b)return;
   const f=FIELDS.find(x=>x[0]===b.dataset.k);S[f[0]]=clamp(S[f[0]]+(+b.dataset.d),f[2],f[3]);$('f_'+f[0]).value=S[f[0]];rebuild();
 });
-$('txt').value=S.txt;$('txt').addEventListener('input',e=>{S.txt=e.target.value;soon()});
+$('txt').addEventListener('input',e=>{
+  S.txt=e.target.value;
+  $('motif').options[active].text=motifLabel(S,active);
+  soon();
+});
 const alUI=()=>{document.querySelectorAll('#alp button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.al===S.al));document.querySelectorAll('#fnp button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fn===S.fn))};
 $('alp').addEventListener('click',e=>{const b=e.target.closest('button[data-al]');if(!b)return;S.al=b.dataset.al;alUI();rebuild()});
 $('fnp').addEventListener('click',e=>{const b=e.target.closest('button[data-fn]');if(!b)return;S.fn=b.dataset.fn;alUI();rebuild()});
-alUI();
-$('auto').checked=S.auto;$('auto').addEventListener('change',e=>{S.auto=e.target.checked;save()});
+$('auto').addEventListener('change',e=>{S.auto=e.target.checked;save()});
 
 function viewUI(){
   $('vf').setAttribute('aria-pressed',S.view==='f');$('vb').setAttribute('aria-pressed',S.view==='b');
@@ -411,7 +441,35 @@ const themeObs=new MutationObserver(()=>{readCols();draw()});
 themeObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readCols();draw()});
 
-readCols();rebuild();scrollToRow();draw();
+function selectMotif(index){
+  clearTimeout(tm);
+  active=index;
+  S=motifs[active]={...DEF,...motifs[active]};
+  if(!['l','c','r','j'].includes(S.al))S.al='c';
+  if(!['s','b','r'].includes(S.fn))S.fn='s';
+  $('motif').replaceChildren(...motifs.map((m,i)=>new Option(motifLabel(m,i),i)));
+  $('motif').selectedIndex=active;
+  $('deleteMotif').disabled=motifs.length===1;
+  $('txt').value=S.txt;
+  $('auto').checked=S.auto;
+  FIELDS.forEach(([k,,mn,mx])=>{
+    $('f_'+k).value=S[k]=clamp(Number.isFinite(S[k])?S[k]:DEF[k],mn,mx);
+  });
+  alUI();rebuild();scrollToRow();draw();
+}
+$('motif').onchange=e=>selectMotif(e.target.selectedIndex);
+$('newMotif').onclick=()=>{
+  motifs.push({...DEF,txt:''});
+  selectMotif(motifs.length-1);
+  $('txt').focus();
+};
+$('deleteMotif').onclick=()=>{
+  if(!confirm('Motiv „'+motifLabel(S,active)+'“ löschen?'))return;
+  motifs.splice(active,1);
+  selectMotif(Math.min(active,motifs.length-1));
+};
+addEventListener('pagehide',save);
+readCols();selectMotif(active);
 if(document.fonts){
   document.fonts.ready.then(draw);
 }
