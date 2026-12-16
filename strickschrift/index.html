@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strickschrift</title>
+<meta name="claude:search" content="Ein Generator für Strickschrift: Man tippt einen Text ein, wählt Maschenzahl, Schrifthöhe und Abstände und erhält ein Karomuster (Strickdiagramm) für kraus rechts gestrickte Schrift mit glatten Buchstaben. Es gibt eine normale und eine gespiegelte Ansicht für die Rückreihen, einen Reihenzähler mit Anleitung wie „4 re, 2 li“ und ein PDF zum Ausdrucken. Ähnlich einem Pixel-Font-Chart oder Strickmuster-Designer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15131d);--ink:light-dark(#1f1a2e,#f1ecf7);--muted:light-dark(#625a70,#aaa2b9);--card:light-dark(#f4f1f6,#1f1c2a);--line:light-dark(#dcd5e2,#3a344b);--band:light-dark(#b0294a,#8c1f3b);--acc:light-dark(#e0a500,#f5c330);--cell:light-dark(#ffffff,#221f2d);--yarn:light-dark(#2a2342,#efe6d6);--rand:light-dark(#e4deea,#383249);--grid:light-dark(#e2dce8,#36304a);--grid2:light-dark(#8f86a0,#80789a);--warn:light-dark(#a3122f,#ff8fa5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font-family:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.band{background:var(--band);color:#fff}
+.band .in{max-width:1240px;margin:auto;padding:22px 16px 20px}
+h1{font:800 clamp(32px,6vw,46px)/1.05 Archivo,system-ui,sans-serif;margin:0 0 8px}
+.band p{margin:0;max-width:62ch;opacity:.94}
+</style>
+<header class="band"><div class="in">
+<h1>Strickschrift</h1>
+<p>Text eintippen, Maschenzahl wählen, fertig ist die Vorlage für kraus rechts mit glatten Buchstaben. Mit gespiegelter Ansicht für die Rückreihen und Reihenzähler.</p>
+</div></header>
+
+<style>
+.app{max-width:1240px;margin:auto;padding:16px;display:grid;gap:20px}
+@media(min-width:900px){.app{grid-template-columns:330px minmax(0,1fr);align-items:start}.ctl{position:sticky;top:12px}}
+.ctl{background:var(--card);border-radius:14px;padding:16px;display:grid;gap:14px}
+.ctl h2,.chart h2{font:800 20px/1.2 Archivo,system-ui,sans-serif;margin:0}
+.lbl{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+textarea{width:100%;font:600 18px/1.35 Archivo,system-ui,sans-serif;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;text-transform:uppercase}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.num{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.num button{flex:none;width:42px;height:44px;border:0;background:transparent;color:var(--ink);font:600 21px/1 Archivo,system-ui,sans-serif;cursor:pointer}
+.num button:active{background:var(--line)}
+.num input{flex:1;width:100%;border:0;background:transparent;color:var(--ink);text-align:center;font:700 17px Archivo,system-ui,sans-serif;-moz-appearance:textfield;appearance:textfield}
+.num input::-webkit-outer-spin-button,.num input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+select{width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 16px Archivo,system-ui,sans-serif;padding:0 10px}
+.al{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.al button{height:44px;border:0;border-left:1.5px solid var(--line);background:transparent;color:var(--ink);font:600 14px Archivo,system-ui,sans-serif;cursor:pointer;padding:0 2px}
+.al button:first-child{border-left:0}
+.al button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.msg{white-space:pre-line;font-size:14px;color:var(--warn);margin:0}
+.msg:empty{display:none}
+</style>
+<main class="app">
+<section class="ctl" aria-label="Einstellungen">
+<h2>Einstellungen</h2>
+<div><label class="lbl" for="txt">Text (Enter = neue Zeile)</label><textarea id="txt" rows="3" spellcheck="false" autocapitalize="characters"></textarea></div>
+<div><span class="lbl" id="fn_l">Schriftart</span>
+<div class="al" id="fnp" role="group" aria-labelledby="fn_l"><button type="button" data-fn="s">Schlicht</button><button type="button" data-fn="b">Block</button><button type="button" data-fn="r">Retro</button></div></div>
+<div class="g2" id="fields"></div>
+<div><span class="lbl" id="al_l">Ausrichtung</span>
+<div class="al" id="alp" role="group" aria-labelledby="al_l"><button type="button" data-al="l">Links</button><button type="button" data-al="c">Mitte</button><button type="button" data-al="r">Rechts</button><button type="button" data-al="j">Blocksatz</button></div></div>
+<p class="msg" id="msg" role="status"></p>
+</section>
+
+<style>
+.chart{display:grid;gap:10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
+.seg button{height:42px;padding:0 14px;border:0;background:transparent;color:var(--ink);font:600 15px Archivo,system-ui,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.zm{display:flex;gap:6px}
+.btn{height:44px;min-width:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Archivo,system-ui,sans-serif;cursor:pointer}
+.btn.pri{background:var(--band);border-color:var(--band);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.sum{font-size:14px;color:var(--muted);margin:0}
+.leg{font-size:15px;margin:0}
+.sw{display:inline-block;width:15px;height:15px;border:1px solid var(--grid2);vertical-align:-2px;margin:0 4px 0 2px;background:var(--cell)}
+.sw.d{background:var(--yarn);border-color:var(--yarn)}
+.wrap{overflow:auto;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#cv{position:sticky;top:0;left:0;display:block;cursor:pointer}
+</style>
+<section class="chart" id="chartbox" aria-label="Vorlage">
+<div class="bar">
+<div class="seg" role="group" aria-label="Ansicht"><button id="vf" type="button">Vorderseite</button><button id="vb" type="button">Rückreihe ⇆</button></div>
+<div class="zm"><button class="btn" id="zo" type="button" aria-label="Verkleinern">−</button><button class="btn" id="zfit" type="button">Einpassen</button><button class="btn" id="zi" type="button" aria-label="Vergrößern">+</button></div>
+</div>
+<p class="leg" id="leg"></p>
+<div class="wrap" id="wrap"><div id="inner"><canvas id="cv" aria-label="Strickvorlage als Karomuster"></canvas></div></div>
+<p class="sum" id="sum"></p>
+
+<style>
+.trk{position:sticky;bottom:0;z-index:2;background:var(--bg);border-top:3px solid var(--acc);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.trk .row{display:flex;align-items:center;gap:10px}
+.trk .mid{flex:1;text-align:center}
+.trk b{font:800 22px/1.15 Archivo,system-ui,sans-serif;display:block}
+.trk small{font-size:14px;color:var(--muted)}
+.big{flex:none;width:56px;height:56px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font:700 24px Archivo,system-ui,sans-serif;cursor:pointer}
+.big:disabled{opacity:.3}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:28vh;overflow:auto;justify-content:center}
+.chip{padding:5px 10px;border-radius:8px;font:700 15px Archivo,system-ui,sans-serif;border:1.5px solid var(--grid2);background:var(--cell);color:var(--ink)}
+.chip.li{background:var(--yarn);color:var(--cell);border-color:var(--yarn)}
+.chip.rd{background:var(--rand);border-color:var(--rand);color:var(--muted)}
+.prog{height:4px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--acc)}
+.opts{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:14px}
+.opts label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.opts input{width:20px;height:20px;accent-color:var(--band)}
+</style>
+<div class="trk" aria-label="Reihenzähler">
+<div class="row">
+<button class="big" id="prev" type="button" aria-label="Vorige Reihe">‹</button>
+<div class="mid"><b id="rn"></b><small id="rs"></small></div>
+<button class="big" id="next" type="button" aria-label="Nächste Reihe">›</button>
+</div>
+<div class="chips" id="chips" aria-live="polite"></div>
+<div class="prog"><i id="prog"></i></div>
+<div class="opts"><label><input type="checkbox" id="auto"> Ansicht automatisch wechseln</label><button class="btn" id="reset" type="button">Von vorn</button></div>
+</div>
+
+<style>
+.pr{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:14px;border-radius:12px;background:var(--card)}
+.pr p{margin:0;font-size:14px;color:var(--muted);flex:1 1 220px}
+</style>
+<div class="pr">
+<button class="btn pri" id="pdf" type="button">PDF zum Ausdrucken</button>
+<p id="pdfn">A4 mit Vorderseite, gespiegelter Rückreihen-Vorlage und einer Liste aller Rückreihen zum Abhaken.</p>
+</div>
+</section>
+</main>
+
+<style>
+.how{max-width:1240px;margin:auto;padding:4px 16px 48px}
+.how h2{font:800 24px/1.2 Archivo,system-ui,sans-serif;margin:0 0 12px}
+.how ol{list-style:none;padding:0;margin:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.how li{border-top:4px solid var(--band);padding-top:10px}
+.how b{display:block;font-size:17px}
+.how span{color:var(--muted);font-size:15px}
+</style>
+<section class="how">
+<h2>So strickst du's</h2>
+<ol>
+<li><b>Ein Kästchen = 1 Masche × 1 Rippe</b><span>Eine Rippe sind 2 Reihen. Rippe 1 ist unten, Reihe 1 ist eine Hinreihe.</span></li>
+<li><b>Hinreihen: alles rechts</b><span>In den ungeraden Reihen strickst du einfach durch.</span></li>
+<li><b>Rückreihen: gespiegelt lesen</b><span>Von rechts nach links: dunkles Kästchen links, helles rechts. So erscheinen die Buchstaben vorne glatt.</span></li>
+<li><b>Springen</b><span>Tippe im Raster auf eine Rippe, um den Zähler dorthin zu setzen. Am Rechner gehen auch die Pfeiltasten.</span></li>
+</ol>
+</section>
+
+<div hidden><i id="pBg" style="color:var(--bg)"></i><i id="pCell" style="color:var(--cell)"></i><i id="pInk" style="color:var(--yarn)"></i><i id="pRand" style="color:var(--rand)"></i><i id="pGrid" style="color:var(--grid)"></i><i id="pGrid2" style="color:var(--grid2)"></i><i id="pAcc" style="color:var(--acc)"></i><i id="pMuted" style="color:var(--muted)"></i></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+
+const F7={A:'.###./#...#/#...#/#####/#...#/#...#/#...#',B:'####./#...#/#...#/####./#...#/#...#/####.',C:'.###./#...#/#..../#..../#..../#...#/.###.',D:'####./#...#/#...#/#...#/#...#/#...#/####.',E:'####/#.../#.../####/#.../#.../####',F:'####/#.../#.../####/#.../#.../#...',G:'.###./#...#/#..../#.###/#...#/#...#/.###.',H:'#...#/#...#/#...#/#####/#...#/#...#/#...#',I:'#/#/#/#/#/#/#',J:'..###/...#./...#./...#./#..#./#..#./.##..',K:'#...#/#..#./#.#../##.../#.#../#..#./#...#',L:'#..../#..../#..../#..../#..../#..../#####',M:'#...#/##.##/#.#.#/#.#.#/#...#/#...#/#...#',N:'#...#/#...#/##..#/#.#.#/#..##/#...#/#...#',O:'.###./#...#/#...#/#...#/#...#/#...#/.###.',P:'####./#...#/#...#/####./#..../#..../#....',Q:'.###./#...#/#...#/#...#/#.#.#/#..#./.##.#',R:'####./#...#/#...#/####./#.#../#..#./#...#',S:'.####/#..../#..../.###./....#/....#/####.',T:'#####/..#../..#../..#../..#../..#../..#..',U:'#...#/#...#/#...#/#...#/#...#/#...#/.###.',V:'#...#/#...#/#...#/#...#/#...#/.#.#./..#..',W:'#...#/#...#/#...#/#.#.#/#.#.#/#.#.#/.#.#.',X:'#...#/#...#/.#.#./..#../.#.#./#...#/#...#',Y:'#...#/#...#/.#.#./..#../..#../..#../..#..',Z:'#####/....#/...#./..#../.#.../#..../#####','Ä':'.#.#./...../.###./#...#/#####/#...#/#...#','Ö':'.#.#./...../.###./#...#/#...#/#...#/.###.','Ü':'.#.#./...../#...#/#...#/#...#/#...#/.###.','ß':'.##../#..#./#..#./#.#../#..#./#..#./#.##.',0:'.###./#...#/#..##/#.#.#/##..#/#...#/.###.',1:'..#../.##../..#../..#../..#../..#../.###.',2:'.###./#...#/....#/...#./..#../.#.../#####',3:'####./....#/....#/.###./....#/....#/####.',4:'...#./..##./.#.#./#..#./#####/...#./...#.',5:'#####/#..../####./....#/....#/#...#/.###.',6:'.###./#..../#..../####./#...#/#...#/.###.',7:'#####/....#/...#./..#../.#.../.#.../.#...',8:'.###./#...#/#...#/.###./#...#/#...#/.###.',9:'.###./#...#/#...#/.####/....#/....#/.###.','.':'././././././#',',':'../../../../../.#/#.','!':'#/#/#/#/#/./#','?':'.###./#...#/....#/...#./..#../...../..#..','-':'.../.../.../###/.../.../...',':':'./#/./././#/.',"'":'#/#/./././././','+':'...../..#../..#../#####/..#../..#../.....','♥':'...../##.##/#####/#####/.###./..#../.....','/':'....#/....#/...#./..#../.#.../#..../#....'};
+const F5={A:'.#./#.#/###/#.#/#.#',B:'##./#.#/##./#.#/##.',C:'.##/#../#../#../.##',D:'##./#.#/#.#/#.#/##.',E:'##/#./##/#./##',F:'##/#./##/#./#.',G:'.##./#.../#.##/#..#/.##.',H:'#.#/#.#/###/#.#/#.#',I:'#/#/#/#/#',J:'..#/..#/..#/#.#/.#.',K:'#..#/#.#./##../#.#./#..#',L:'#../#../#../#../###',M:'#...#/##.##/#.#.#/#...#/#...#',N:'#..#/##.#/#.##/#..#/#..#',O:'.##./#..#/#..#/#..#/.##.',P:'##./#.#/##./#../#..',Q:'.##./#..#/#..#/#.#./.#.#',R:'##./#.#/##./#.#/#.#',S:'.##/#../.#./..#/##.',T:'###/.#./.#./.#./.#.',U:'#..#/#..#/#..#/#..#/.##.',V:'#.#/#.#/#.#/#.#/.#.',W:'#...#/#...#/#.#.#/##.##/#...#',X:'#.#/#.#/.#./#.#/#.#',Y:'#.#/#.#/.#./.#./.#.',Z:'###/..#/.#./#../###','Ä':'#..#/.##./#..#/####/#..#','Ö':'#..#/.##./#..#/#..#/.##.','Ü':'#..#/..../#..#/#..#/.##.','ß':'.##./#..#/#.#./#..#/#.#.',0:'###/#.#/#.#/#.#/###',1:'.#./##./.#./.#./###',2:'###/..#/###/#../###',3:'###/..#/.##/..#/###',4:'#.#/#.#/###/..#/..#',5:'###/#../###/..#/###',6:'###/#../###/#.#/###',7:'###/..#/.#./.#./.#.',8:'###/#.#/###/#.#/###',9:'###/#.#/###/..#/###','.':'././././#',',':'../../../.#/#.','!':'#/#/#/./#','?':'###/..#/.##/.../.#.','-':'.../.../###/.../...',':':'./#/./#/.',"'":'#/#/././.','+':'.../.#./###/.#./...','♥':'.#.#./#####/#####/.###./..#..','/':'..#/..#/.#./#../#..'};
+
+const FIELDS=[['w','Maschen (Breite)',5,400],['h','Schrifthöhe (Rippen)',5,60],['lw','Buchstabenbreite (0 = auto)',0,80],['sw','Strichstärke',1,12],['ls','Buchstabenabstand',0,12],['ws','Wortabstand',1,30],['lg','Zeilenabstand (Rippen)',0,40],['rm','Randmaschen je Seite',0,10],['mt','Leerrippen oben',0,60],['mb','Leerrippen unten',0,60]];
+const DEF={txt:'Liebe Wolle',fn:'s',w:40,h:7,lw:0,sw:1,ls:1,ws:3,lg:3,mt:3,mb:3,rm:1,al:'c',row:1,view:'f',auto:true,cell:0};
+const KEY='strickschrift-v1';
+let S=Object.assign({},DEF);
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s==='object')S=Object.assign(S,s)}catch(e){}
+if(!['l','c','r','j'].includes(S.al))S.al='c';
+if(!['s','b','r'].includes(S.fn))S.fn='s';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* Schriftarten: Skelette, je Font nur die Zeichen, die vom Grundfont abweichen */
+const FB={C:'.####/#..../#..../#..../#..../#..../.####',G:'.####/#..../#..../#..##/#...#/#...#/.####',J:'....#/....#/....#/....#/....#/#...#/.###.',M:'.###./#.#.#/#.#.#/#.#.#/#.#.#/#.#.#/#.#.#',N:'####./#...#/#...#/#...#/#...#/#...#/#...#',R:'####./#...#/#...#/####./#...#/#...#/#...#',W:'#.#.#/#.#.#/#.#.#/#.#.#/#.#.#/#.#.#/.###.',Y:'#...#/#...#/#...#/.###./..#../..#../..#..'};
+const FR={A:'..##../.#..#./#....#/#....#/######/#....#/#....#',B:'#####./#....#/#....#/#####./#....#/#....#/#####.',C:'.####./#....#/#...../#...../#...../#....#/.####.',D:'####../#...#./#....#/#....#/#....#/#...#./####..',G:'.####./#....#/#...../#..###/#....#/#....#/.####.',H:'#....#/#....#/#....#/######/#....#/#....#/#....#',J:'....#/....#/....#/....#/....#/#...#/.###.',K:'#....#/#...#./#..#../###.../#..#../#...#./#....#',M:'#....#/##..##/#.##.#/#....#/#....#/#....#/#....#',N:'#....#/##...#/#.#..#/#..#.#/#...##/#....#/#....#',O:'.####./#....#/#....#/#....#/#....#/#....#/.####.',P:'#####./#....#/#....#/#####./#...../#...../#.....',Q:'.####./#....#/#....#/#....#/#..#.#/#...#./.###.#',R:'#####./#....#/#....#/#####./#..#../#...#./#....#',S:'.####./#....#/#...../.####./.....#/#....#/.####.',U:'#....#/#....#/#....#/#....#/#....#/#....#/.####.',V:'#....#/#....#/#....#/#....#/.#..#./.#..#./..##..',W:'#....#/#....#/#....#/#....#/#.##.#/##..##/#....#',X:'#....#/#....#/.#..#./..##../.#..#./#....#/#....#',Y:'#...#/#...#/.#.#./..#../..#../..#../..#..',Z:'######/.....#/....#./...#../..#.../.#..../######','Ä':'.#..#./....../.####./#....#/######/#....#/#....#','Ö':'.#..#./....../.####./#....#/#....#/#....#/.####.','Ü':'.#..#./....../#....#/#....#/#....#/#....#/.####.','ß':'.###../#...#./#...#./#.##../#...#./#...#./#.##..',0:'.####./#....#/#....#/#....#/#....#/#....#/.####.',2:'.####./#....#/.....#/...##./.##.../#...../######',3:'.####./#....#/.....#/..###./.....#/#....#/.####.',4:'...##./..#.#./.#..#./#...#./######/....#./....#.',5:'######/#...../#####./.....#/.....#/#....#/.####.',6:'.####./#...../#...../#####./#....#/#....#/.####.',7:'######/.....#/....#./...#../..#.../..#.../..#...',8:'.####./#....#/#....#/.####./#....#/#....#/.####.',9:'.####./#....#/#....#/.#####/.....#/.....#/.####.'};
+const FONTS={s:{n:'Schlicht',b7:{},sw:1},b:{n:'Block',b7:FB,sw:1},r:{n:'Retro',b7:FR,sw:2}};
+
+/* ---------- Glyphen: Skelettschrift; Querstriche nie dicker als senkrechte Striche ---------- */
+const cache=new Map();
+const strokeT=(H,t)=>{t=clamp(t,1,H);while(t>1&&H-t<4)t--;return t};
+function glyph(ch,H,t,fn,lw,tw){
+  lw=lw||0;tw=tw||0;const key=fn+'|'+H+'|'+t+'|'+lw+'|'+tw+'|'+ch;
+  if(cache.has(key))return cache.get(key);
+  const UM={'Ä':'A','Ö':'O','Ü':'U'}[ch];
+  if(UM){
+    const gap=Math.max(1,Math.round(t/2)),Hb=H-t-gap;
+    if(Hb-t>=4&&!(t===1&&H-t>=6&&Hb-t<6)){
+      const full=glyph(UM,H,t,fn,lw),bg=full&&glyph(UM,Hb,t,fn,lw,full.w);
+      if(bg){
+        const w=bg.w,bits=new Uint8Array(H*w),dw=Math.min(t,Math.max(1,Math.floor(w/4)));
+        for(let r=0;r<Hb;r++)for(let c=0;c<w;c++)bits[(r+t+gap)*w+c]=bg.b[r*w+c];
+        const xs=[Math.round((w-dw)*0.22),Math.round((w-dw)*0.78)];
+        for(const x of xs)for(let r=0;r<t;r++)for(let c=0;c<dw;c++)bits[r*w+x+c]=1;
+        const res={w,b:bits};cache.set(key,res);return res;
+      }
+    }
+  }
+  const F=FONTS[fn]||FONTS.s,big=H-t>=6,bh=t,bw=big?t*F.sw:t,rows0=big?7:5,src=big?(F.b7[ch]||F7[ch]):F5[ch];
+  let res=null;
+  if(src){
+    const rows=src.split('/');let a=99,b=-1;
+    rows.forEach(r=>{for(let i=0;i<r.length;i++)if(r[i]==='#'){a=Math.min(a,i);b=Math.max(b,i)}});
+    if(b>=0){
+      const w0=b-a+1,on=(x,y)=>y>=0&&y<rows0&&x>=0&&x<w0&&rows[y][a+x]==='#';
+      const sc=(H-bh)/(rows0-1),ref=(big?(F.b7.H||F7.H):F5.H).split('/')[0].replace(/^\.+|\.+$/g,'').length-1;
+      const sx=tw>0&&w0>1?Math.max(0.5,(tw-bw)/(w0-1)):lw>0?Math.max(0.5,(lw-bw)/ref):sc;
+      const w=Math.max(bw,Math.round((w0-1)*sx)+bw),bits=new Uint8Array(H*w),P=v=>Math.round(v*sc),PX=v=>Math.round(v*sx);
+      const blk=(x,y)=>{for(let r=0;r<bh;r++)for(let c=0;c<bw;c++){const yy=y+r,xx=x+c;if(yy<H&&xx<w)bits[yy*w+xx]=1}};
+      const seg=(x0,y0,x1,y1)=>{const X0=PX(x0),Y0=P(y0),X1=PX(x1),Y1=P(y1),n=Math.max(Math.abs(X1-X0),Math.abs(Y1-Y0),1);for(let i=0;i<=n;i++)blk(Math.round(X0+(X1-X0)*i/n),Math.round(Y0+(Y1-Y0)*i/n))};
+      for(let y=0;y<rows0;y++)for(let x=0;x<w0;x++){
+        if(!on(x,y))continue;
+        blk(PX(x),P(y));
+        if(on(x+1,y))seg(x,y,x+1,y);
+        if(on(x,y+1))seg(x,y,x,y+1);
+        if(on(x+1,y+1)&&!on(x+1,y)&&!on(x,y+1))seg(x,y,x+1,y+1);
+        if(on(x-1,y+1)&&!on(x-1,y)&&!on(x,y+1))seg(x,y,x-1,y+1);
+      }
+      res={w,b:bits};
+    }
+  }
+  cache.set(key,res);return res;
+}
+const norm=c=>c==='ß'||c==='ẞ'?'ß':(c==='❤'||c==='♡'||c==='❤️')?'♥':c.toUpperCase();
+
+/* ---------- Layout ---------- */
+function layout(){
+  const H=S.h,W=S.w,t=strokeT(H,S.sw),rm=Math.min(S.rm,Math.floor((W-1)/2)),inner=W-2*rm;
+  const unk=new Set(),tooWide=[],lines=[];
+  for(const para of S.txt.split('\n')){
+    const words=para.split(/[ \t]+/).filter(Boolean).map(tx=>{
+      const gs=[];
+      for(const c of tx){if(c==='️')continue;for(const cc of norm(c)){const g=glyph(cc,H,t,S.fn,S.lw);if(g)gs.push(g);else unk.add(cc)}}
+      return {t:tx,gs,w:gs.reduce((a,g)=>a+g.w,0)+Math.max(0,gs.length-1)*S.ls};
+    }).filter(x=>x.gs.length);
+    if(!words.length){lines.push({ws:[],w:0,last:true});continue}
+    let cur=null;
+    for(const wd of words){
+      if(wd.w>inner)tooWide.push(wd);
+      if(cur&&cur.w+S.ws+wd.w<=inner){cur.ws.push(wd);cur.w+=S.ws+wd.w}
+      else{cur={ws:[wd],w:wd.w,last:false};lines.push(cur)}
+    }
+    cur.last=true;
+  }
+  while(lines.length&&!lines[lines.length-1].ws.length)lines.pop();
+  while(lines.length&&!lines[0].ws.length)lines.shift();
+  const n=lines.length,R=Math.max(1,S.mt+S.mb+n*H+Math.max(0,n-1)*S.lg),grid=new Uint8Array(R*W);
+  for(let i=0;i<R;i++)for(let j=0;j<rm;j++){grid[i*W+j]=2;grid[i*W+W-1-j]=2}
+  lines.forEach((ln,li)=>{
+    const y0=S.mt+li*(H+S.lg),free=inner-ln.w,gaps=ln.ws.length-1;
+    const just=S.al==='j'&&!ln.last&&gaps>0&&free>0;
+    let x=rm+(S.al==='r'?free:S.al==='c'?Math.floor(free/2):0);
+    if(S.al==='j'&&!just&&free<0)x=rm+Math.floor(free/2);
+    ln.ws.forEach((wd,wi)=>{
+      if(wi)x+=S.ws+(just?Math.floor(free/gaps)+(wi-1<free%gaps?1:0):0);
+      wd.gs.forEach((g,gi)=>{
+        if(gi)x+=S.ls;
+        for(let r=0;r<H;r++)for(let c=0;c<g.w;c++)if(g.b[r*g.w+c]){const X=x+c;if(X>=rm&&X<W-rm)grid[(y0+r)*W+X]=1}
+        x+=g.w;
+      });
+    });
+  });
+  const hg=glyph('H',H,t,S.fn,S.lw),ha=glyph('H',H,t,S.fn,0);
+  return {hw:hg?hg.w:0,hwa:ha?ha.w:0,W,R,H,t,grid,n,rm,maxW:lines.reduce((a,l)=>Math.max(a,l.w),0),unk:[...unk],tooWide};
+}
+function runs(i){
+  const out=[];
+  for(let j=0;j<L.W;j++){const v=L.grid[i*L.W+j],t=v===2?'Rand':v===1?'li':'re',l=out[out.length-1];if(l&&l.t===t)l.n++;else out.push({t,n:1})}
+  return out;
+}
+
+/* ---------- Zeichnen ---------- */
+const wrap=$('wrap'),inner=$('inner'),cv=$('cv'),ctx=cv.getContext('2d');
+const TM=24,LM=40,PAD=14;
+let L=null,c=16,cols={},geo={dpr:1,gx:0,gy:0,TW:0,TH:0},raf=0;
+function readCols(){const g=id=>getComputedStyle($(id)).color;cols={bg:g('pBg'),cell:g('pCell'),ink:g('pInk'),rand:g('pRand'),grid:g('pGrid'),grid2:g('pGrid2'),acc:g('pAcc'),muted:g('pMuted')}}
+const fitC=()=>clamp(Math.floor((wrap.clientWidth-LM-PAD)/L.W),5,36);
+function size(){
+  c=S.cell?clamp(S.cell,4,60):fitC();
+  const TW=LM+L.W*c+PAD,TH=TM+L.R*c+PAD;
+  wrap.style.height=Math.round(Math.min(TH+4,Math.max(260,innerHeight*0.58)))+'px';
+  inner.style.width=Math.max(TW,wrap.clientWidth)+'px';
+  inner.style.height=Math.max(TH,wrap.clientHeight)+'px';
+  const cw=wrap.clientWidth,ch=wrap.clientHeight,dpr=Math.min(3,window.devicePixelRatio||1);
+  inner.style.width=Math.max(TW,cw)+'px';inner.style.height=Math.max(TH,ch)+'px';
+  cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);cv.style.width=cw+'px';cv.style.height=ch+'px';
+  Object.assign(geo,{dpr,TW,TH});
+}
+function lines(pred,isV,from,to,a0,a1,g0,w){
+  ctx.lineWidth=w;ctx.beginPath();
+  for(let k=from;k<=to;k++){if(!pred(k))continue;const p=Math.round(g0+k*c)+(w%2?.5:0);if(isV){ctx.moveTo(p,a0);ctx.lineTo(p,a1)}else{ctx.moveTo(a0,p);ctx.lineTo(a1,p)}}
+  ctx.stroke();
+}
+function draw(){
+  if(!L)return;
+  const {W,R,grid}=L,dpr=geo.dpr,cw=cv.width/dpr,ch=cv.height/dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const sl=wrap.scrollLeft,st=wrap.scrollTop,gw=W*c,gh=R*c;
+  const gx=LM+Math.max(0,(cw-LM-PAD-gw)/2)-sl,gy=TM-st;geo.gx=gx;geo.gy=gy;
+  ctx.fillStyle=cols.bg;ctx.fillRect(0,0,cw,ch);
+  const j0=clamp(Math.floor(-gx/c),0,W),j1=clamp(Math.ceil((cw-gx)/c),0,W),i0=clamp(Math.floor(-gy/c),0,R),i1=clamp(Math.ceil((ch-gy)/c),0,R);
+  ctx.fillStyle=cols.cell;ctx.fillRect(gx+j0*c,gy+i0*c,(j1-j0)*c,(i1-i0)*c);
+  const B=S.view==='b';
+  for(let i=i0;i<i1;i++)for(let j=j0;j<j1;j++){const v=grid[i*W+(B?W-1-j:j)];if(v){ctx.fillStyle=v===1?cols.ink:cols.rand;ctx.fillRect(gx+j*c,gy+i*c,c,c)}}
+  const ya=gy+i0*c,yb=gy+i1*c,xa=gx+j0*c,xb=gx+j1*c;
+  if(c>=5){ctx.strokeStyle=cols.grid;lines(j=>(W-j)%5!==0,true,j0,j1,ya,yb,gx,1);lines(i=>(R-i)%5!==0,false,i0,i1,xa,xb,gy,1)}
+  ctx.strokeStyle=cols.grid2;
+  lines(j=>(W-j)%5===0&&(W-j)%10!==0,true,j0,j1,ya,yb,gx,1);lines(i=>(R-i)%5===0&&(R-i)%10!==0,false,i0,i1,xa,xb,gy,1);
+  lines(j=>(W-j)%10===0||j===0,true,j0,j1,ya,yb,gx,2);lines(i=>(R-i)%10===0||i===0,false,i0,i1,xa,xb,gy,2);
+  const k=Math.ceil(S.row/2),hy=gy+(R-k)*c;
+  ctx.strokeStyle=cols.acc;ctx.lineWidth=3;ctx.strokeRect(gx-2,hy-1.5,gw+4,c+3);
+  ctx.font='600 11px Archivo, system-ui, sans-serif';ctx.textBaseline='alphabetic';
+  ctx.fillStyle=cols.bg;ctx.fillRect(0,0,cw,TM);
+  ctx.fillStyle=cols.muted;ctx.textAlign='center';
+  const sx=c>=24?1:c>=12?5:10;
+  for(let j=j0;j<j1;j++){const n=W-j;if(n===1||n%sx===0)ctx.fillText(n,gx+j*c+c/2,TM-7)}
+  const lbx=Math.max(LM,Math.min(gx,LM+400));
+  ctx.fillStyle=cols.bg;ctx.fillRect(0,TM,lbx-2,ch-TM);ctx.fillRect(0,0,lbx-2,TM);
+  ctx.textAlign='right';
+  const sy=c>=14?1:5;
+  for(let i=i0;i<i1;i++){
+    const n=R-i,y=gy+i*c+c/2;
+    if(y<TM-4)continue;
+    if(n===k){ctx.fillStyle=cols.acc;ctx.fillRect(2,y-9,lbx-6,18);ctx.fillStyle='#1f1a2e';ctx.fillText(n,lbx-6,y+4)}
+    else if(n===1||n%sy===0){ctx.fillStyle=cols.muted;ctx.fillText(n,lbx-6,y+4)}
+  }
+}
+const redraw=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
+
+/* ---------- UI ---------- */
+$('fields').innerHTML=FIELDS.map(([k,l])=>`<div><label class="lbl" for="f_${k}">${l}</label><div class="num"><button type="button" data-k="${k}" data-d="-1" aria-label="${l} weniger">−</button><input id="f_${k}" type="number" inputmode="numeric"><button type="button" data-k="${k}" data-d="1" aria-label="${l} mehr">+</button></div></div>`).join('');
+FIELDS.forEach(([k,,mn,mx])=>{
+  const el=$('f_'+k);el.min=mn;el.max=mx;el.value=S[k]=clamp(+S[k]||DEF[k],mn,mx);
+  el.addEventListener('input',()=>{const v=parseInt(el.value,10);if(!isNaN(v)){S[k]=clamp(v,mn,mx);soon()}});
+  el.addEventListener('change',()=>{el.value=S[k]});
+});
+$('fields').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-k]');if(!b)return;
+  const f=FIELDS.find(x=>x[0]===b.dataset.k);S[f[0]]=clamp(S[f[0]]+(+b.dataset.d),f[2],f[3]);$('f_'+f[0]).value=S[f[0]];rebuild();
+});
+$('txt').value=S.txt;$('txt').addEventListener('input',e=>{S.txt=e.target.value;soon()});
+const alUI=()=>{document.querySelectorAll('#alp button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.al===S.al));document.querySelectorAll('#fnp button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fn===S.fn))};
+$('alp').addEventListener('click',e=>{const b=e.target.closest('button[data-al]');if(!b)return;S.al=b.dataset.al;alUI();rebuild()});
+$('fnp').addEventListener('click',e=>{const b=e.target.closest('button[data-fn]');if(!b)return;S.fn=b.dataset.fn;alUI();rebuild()});
+alUI();
+$('auto').checked=S.auto;$('auto').addEventListener('change',e=>{S.auto=e.target.checked;save()});
+
+function viewUI(){
+  $('vf').setAttribute('aria-pressed',S.view==='f');$('vb').setAttribute('aria-pressed',S.view==='b');
+  $('leg').innerHTML=S.view==='b'
+    ?'<b>Rückreihe, gespiegelt:</b> von rechts nach links lesen. <span class="sw d"></span>links stricken <span class="sw"></span>rechts stricken'
+    :'<b>Vorderseite:</b> so sieht dein Strickstück aus. <span class="sw d"></span>glatte Buchstaben <span class="sw"></span>kraus';
+}
+function setView(v){S.view=v;viewUI();save();draw()}
+$('vf').onclick=()=>setView('f');$('vb').onclick=()=>setView('b');
+
+function track(){
+  const R=L.R,r=S.row,k=Math.ceil(r/2),back=r%2===0;
+  $('rn').textContent=`Reihe ${r} von ${2*R}`;
+  $('rs').textContent=`Rippe ${k} · `+(back?'Rückreihe, von rechts nach links':'Hinreihe');
+  const all=`<span class="chip">alles rechts · ${L.W} M</span>`;
+  let h=all;
+  if(back){const rr=runs(R-k);if(rr.some(o=>o.t==='li'))h=rr.map(o=>`<span class="chip ${o.t==='li'?'li':o.t==='re'?'re':'rd'}">${o.n} ${o.t}</span>`).join('')}
+  $('chips').innerHTML=h;
+  $('prog').style.width=(r/(2*R)*100)+'%';
+  $('prev').disabled=r<=1;$('next').disabled=r>=2*R;
+}
+function scrollToRow(){
+  const k=Math.ceil(S.row/2);
+  wrap.scrollTop=TM+(L.R-k)*c+c/2-wrap.clientHeight/2;
+  if(geo.TW>wrap.clientWidth)wrap.scrollLeft=geo.TW;
+}
+function setRow(r,scroll){
+  S.row=clamp(r,1,2*L.R);
+  if(S.auto)S.view=S.row%2?'f':'b';
+  viewUI();track();save();if(scroll)scrollToRow();draw();
+}
+$('prev').onclick=()=>setRow(S.row-1,true);
+$('next').onclick=()=>setRow(S.row+1,true);
+$('reset').onclick=()=>setRow(1,true);
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='ArrowRight'){e.preventDefault();setRow(S.row+1,true)}
+  else if(e.key==='ArrowLeft'){e.preventDefault();setRow(S.row-1,true)}
+});
+cv.addEventListener('click',e=>{
+  const b=cv.getBoundingClientRect(),i=Math.floor((e.clientY-b.top-geo.gy)/c);
+  if(e.clientY-b.top<TM||i<0||i>=L.R)return;
+  setRow(2*(L.R-i)-1,false);
+});
+function zoom(f){S.cell=f?clamp(Math.round(c*f),4,60):0;size();scrollToRow();draw();save()}
+$('zi').onclick=()=>zoom(1.3);$('zo').onclick=()=>zoom(1/1.3);$('zfit').onclick=()=>zoom(0);
+
+function info(){
+  $('sum').textContent=`${L.W} Maschen × ${L.R} Rippen = ${2*L.R} Reihen · Text ist ${L.maxW} Maschen breit · ${FONTS[S.fn].n}, Buchstaben ${L.H} Rippen hoch und ${L.hw} Maschen breit (H), Strichstärke ${L.t}`+(S.fn==='r'&&L.H-L.t>=6?` (senkrecht ${2*L.t})`:'');
+  const m=[];
+  if(!L.n)m.push('Gib oben einen Text ein.');
+  L.tooWide.forEach(w=>m.push(`„${w.t.toUpperCase()}“ ist ${w.w} Maschen breit. Dafür brauchst du mindestens ${w.w+2*L.rm} Maschen.`));
+  if(L.unk.length)m.push(`Diese Zeichen kennt die Pixelschrift nicht: ${L.unk.join(' ')}. Sie werden ausgelassen.`);
+  if(S.lw>0&&S.lw<L.hwa*0.6)m.push(`Sehr schmale Buchstaben: M, W und Umlaute können verschwimmen. Automatisch wären es ${L.hwa} Maschen.`);
+  if(L.t<S.sw)m.push(`Strichstärke ${S.sw} ist für ${L.H} Rippen Schrifthöhe zu dick. Verwendet wird ${L.t}.`);
+  $('msg').textContent=m.join('\n');
+}
+function rebuild(){
+  L=layout();S.row=clamp(S.row,1,2*L.R);
+  size();viewUI();track();info();draw();save();
+}
+let tm=0;const soon=()=>{clearTimeout(tm);tm=setTimeout(rebuild,140)};
+
+wrap.addEventListener('scroll',redraw,{passive:true});
+let lastW=0;
+new ResizeObserver(()=>{const w=$('chartbox').clientWidth;if(w!==lastW){lastW=w;if(L){size();draw()}}}).observe($('chartbox'));
+addEventListener('resize',()=>{if(L){size();draw()}});
+const themeObs=new MutationObserver(()=>{readCols();draw()});
+themeObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readCols();draw()});
+
+readCols();rebuild();scrollToRow();draw();
+if(document.fonts){
+  document.fonts.ready.then(draw);
+}
+
+/* ---------- PDF ---------- */
+let dlP=null;
+function getDl(){
+  if(!dlP)dlP=(async()=>{
+    for(let t=0;t<24&&!(window.claude&&window.claude.use);t++)await new Promise(r=>setTimeout(r,250));
+    if(!(window.claude&&window.claude.use))return null;
+    try{return await window.claude.use('downloads')}catch(e){return null}
+  })();
+  return dlP;
+}
+const pdfn=$('pdfn'),pdfb=$('pdf'),pdfDefault=pdfn.textContent;
+getDl().then(d=>{if(!d){pdfb.disabled=true;pdfn.textContent='Speichern geht in dieser Ansicht nicht. Öffne die Seite in claude.ai im Browser, um das PDF zu laden.'}});
+function loadPdfLib(){
+  if(window.jspdf)return Promise.resolve();
+  return new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+}
+const cl=s=>s.replace(/♥/g,'<3').replace(/[–—]/g,'-').replace(/[„“”]/g,'"').replace(/[^\x20-\x7E\xA0-\xFF]/g,'?');
+function chartPdf(doc,v,title){
+  const {W,R,grid}=L,PW=210,PH=297,m=12,lw=8,th=5,head=10;
+  const aw=PW-2*m-2*lw,ah=PH-2*m-head-th-12;
+  const cc=Math.max(3,Math.min(5,aw/W,ah/R));
+  const cpp=Math.max(1,Math.floor(aw/cc+1e-6)),rpp=Math.max(1,Math.floor(ah/cc+1e-6));
+  const tx=Math.ceil(W/cpp),ty=Math.ceil(R/rpp),tot=tx*ty;let n=0;
+  const sty=t=>{if(t===2){doc.setDrawColor(40);doc.setLineWidth(.5)}else if(t===1){doc.setDrawColor(95);doc.setLineWidth(.3)}else{doc.setDrawColor(185);doc.setLineWidth(.1)}};
+  for(let a=0;a<ty;a++)for(let b=tx-1;b>=0;b--){
+    n++;doc.addPage();
+    const i0=a*rpp,i1=Math.min(R,i0+rpp),j0=b*cpp,j1=Math.min(W,j0+cpp),ox=m+lw,oy=m+head+th,gw=(j1-j0)*cc,gh=(i1-i0)*cc;
+    doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(20);
+    doc.text(title+(tot>1?` - Teil ${n} von ${tot}`:''),m,m+6);
+    for(let i=i0;i<i1;i++)for(let j=j0;j<j1;j++){
+      const val=grid[i*W+(v==='b'?W-1-j:j)];
+      if(val){if(val===1)doc.setFillColor(42,35,66);else doc.setFillColor(222,216,228);doc.rect(ox+(j-j0)*cc,oy+(i-i0)*cc,cc,cc,'F')}
+    }
+    for(let j=j0;j<=j1;j++){const k=W-j;sty(k%10===0||j===j0||j===j1?2:k%5===0?1:0);const x=ox+(j-j0)*cc;doc.line(x,oy,x,oy+gh)}
+    for(let i=i0;i<=i1;i++){const k=R-i;sty(k%10===0||i===i0||i===i1?2:k%5===0?1:0);const y=oy+(i-i0)*cc;doc.line(ox,y,ox+gw,y)}
+    doc.setFont('helvetica','normal');doc.setFontSize(cc>=4?7:6);doc.setTextColor(70);
+    for(let j=j0;j<j1;j++){const k=W-j;if(k===1||k%5===0)doc.text(String(k),ox+(j-j0)*cc+cc/2,oy-1.3,{align:'center'})}
+    for(let i=i0;i<i1;i++){const k=R-i;if(cc>=4||k===1||k%5===0){const y=oy+(i-i0)*cc+cc*.72;doc.text(String(k),ox-1.2,y,{align:'right'});doc.text(String(k),ox+gw+1.2,y)}}
+    doc.setFontSize(9);doc.setTextColor(60);
+    const lg=v==='b'?'Rückreihe: von rechts nach links lesen. Dunkel = links stricken, hell = rechts stricken. Oben Maschen in Strickrichtung, seitlich Rippen (1 = unten).':'Vorderseite: dunkel = glatte Buchstaben, hell = kraus. Oben Maschen, seitlich Rippen (1 = unten).';
+    doc.text(doc.splitTextToSize(cl(lg),PW-2*m),m,oy+gh+6);
+  }
+}
+function makePdf(){
+  const {jsPDF}=window.jspdf,{W,R}=L,doc=new jsPDF({unit:'mm',format:'a4'}),PW=210,PH=297,m=12;
+  let y=m+8;
+  const put=(t,o={})=>{const s=o.s||11;doc.setFont('helvetica',o.b?'bold':'normal');doc.setFontSize(s);doc.setTextColor(20);doc.splitTextToSize(cl(t),PW-2*m).forEach(l=>{if(y>PH-m){doc.addPage();y=m+6}doc.text(l,m,y);y+=s*.46});y+=o.gap||1.5};
+  put('Strickschrift',{b:1,s:22,gap:4});
+  put('Text: '+S.txt.trim().replace(/\s*\n\s*/g,' / ').toUpperCase(),{b:1,s:12});
+  put(`${W} Maschen × ${R} Rippen = ${2*R} Reihen. Schriftart ${FONTS[S.fn].n}, ${L.H} Rippen hoch, ${L.hw} Maschen breit (H), Strichstärke ${L.t}${S.fn==='r'&&L.H-L.t>=6?' (senkrecht '+2*L.t+')':''}, Buchstabenabstand ${S.ls}, Zeilenabstand ${S.lg}, Ausrichtung: ${{l:'links',c:'mittig',r:'rechts',j:'Blocksatz'}[S.al]}.`,{gap:5});
+  put('So strickst du',{b:1,s:13});
+  put('- Kraus rechts mit glatten Buchstaben. Ein Kästchen = 1 Masche × 1 Rippe (2 Reihen). Rippe 1 ist unten.');
+  put('- Reihe 1 ist eine Hinreihe. Alle Hinreihen (ungerade Reihen) strickst du komplett rechts.');
+  put('- Rückreihen (gerade Reihen): die gespiegelte Vorlage von rechts nach links lesen. Dunkel = links stricken, hell = rechts stricken.');
+  if(L.rm)put('- Graue Kästchen am Rand sind Randmaschen.');
+  put('- Die Vorderseite zeigt, wie das fertige Stück aussieht. Am Ende findest du alle Rückreihen als Liste zum Abhaken.');
+  chartPdf(doc,'f','Vorderseite (so sieht es aus)');
+  chartPdf(doc,'b','Rückreihen-Vorlage (gespiegelt)');
+  doc.addPage();y=m+8;
+  put('Rückreihen zum Abhaken',{b:1,s:14,gap:2});
+  put('Alle Hinreihen (ungerade Reihen): rechts. Die Rückreihen lesen sich von rechts nach links.',{s:10,gap:4});
+  doc.setFontSize(9.5);doc.setFont('helvetica','normal');doc.setDrawColor(80);doc.setLineWidth(.25);
+  for(let k=1;k<=R;k++){
+    const rr=runs(R-k),t=rr.some(o=>o.t==='li')?rr.map(o=>o.n+' '+o.t).join(', '):'alles rechts';
+    const ls=doc.splitTextToSize(`Reihe ${2*k} (Rippe ${k}):  ${t}`,PW-2*m-7);
+    if(y+ls.length*4.2>PH-m){doc.addPage();y=m+8}
+    doc.rect(m,y-3,3.2,3.2);doc.text(ls,m+6,y);y+=ls.length*4.2+1.8;
+  }
+  return doc.output('arraybuffer');
+}
+pdfb.onclick=async()=>{
+  pdfb.disabled=true;pdfn.textContent='PDF wird erstellt …';
+  try{
+    const d=await getDl();
+    if(!d){pdfn.textContent='Speichern geht in dieser Ansicht nicht. Öffne die Seite in claude.ai im Browser.';return}
+    await loadPdfLib();
+    const buf=makePdf(),name='Strickschrift '+(S.txt.trim().split(/\s+/)[0]||'Vorlage').replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,24)+'.pdf';
+    await d.save({filename:name,data:buf});
+    pdfn.textContent='Gespeichert: '+name;
+  }catch(e){
+    const code=e&&e.code;
+    pdfn.textContent=code==='declined'?pdfDefault:code==='host_unavailable'?'Diese App kann keine Dateien speichern. Öffne die Seite im Browser oder am Rechner.':code==='rate_limited'?'Kurz warten und noch mal tippen.':'Das PDF konnte nicht gespeichert werden. Versuch es noch einmal.';
+  }finally{pdfb.disabled=false}
+};
+}
+</script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</body>
+</html>
