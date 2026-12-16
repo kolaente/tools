@@ -151,9 +151,10 @@ select{width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;
 .big{flex:none;width:56px;height:56px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font:700 24px Archivo,system-ui,sans-serif;cursor:pointer}
 .big:disabled{opacity:.3}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:28vh;overflow:auto;justify-content:center}
-.chip{padding:5px 10px;border-radius:8px;font:700 15px Archivo,system-ui,sans-serif;border:1.5px solid var(--grid2);background:var(--cell);color:var(--ink)}
+.chip{cursor:pointer;min-height:44px;min-width:44px;padding:5px 10px;border-radius:8px;font:700 15px Archivo,system-ui,sans-serif;border:1.5px solid var(--grid2);background:var(--cell);color:var(--ink)}
 .chip.li{background:var(--yarn);color:var(--cell);border-color:var(--yarn)}
 .chip.rd{background:var(--rand);border-color:var(--rand);color:var(--muted)}
+.chip[aria-pressed=true]{background:var(--acc);color:#1f1a2e;border-color:#1f1a2e;box-shadow:inset 0 0 0 1px #1f1a2e}
 .prog{height:4px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:var(--acc)}
 .opts{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:14px}
@@ -196,7 +197,7 @@ select{width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;
 <li><b>Ein Kästchen = 1 Masche × 1 Rippe</b><span>Eine Rippe sind 2 Reihen. Rippe 1 ist unten, Reihe 1 ist eine Hinreihe.</span></li>
 <li><b>Hinreihen: alles rechts</b><span>In den ungeraden Reihen strickst du einfach durch.</span></li>
 <li><b>Rückreihen: gespiegelt lesen</b><span>Von rechts nach links: dunkles Kästchen links, helles rechts. So erscheint das Motiv vorne glatt.</span></li>
-<li><b>Masche merken</b><span>Tippe auf ein Kästchen, bei Bildmotiven im Modus „Navigieren“. Ein zweiter Tipp entfernt die Markierung. Die Maschennummer zählt in Strickrichtung. Beim Reihenwechsel wird die Markierung gelöscht.</span></li>
+<li><b>Masche merken</b><span>Tippe unten auf eine Gruppe wie „2 re“ oder „3 li“. Einzelne Maschen kannst du im Raster markieren, bei Bildmotiven im Modus „Navigieren“. Ein zweiter Tipp entfernt die Markierung. Die Maschennummer zählt in Strickrichtung. Beim Reihenwechsel wird die Markierung gelöscht.</span></li>
 </ol>
 </section>
 
@@ -497,8 +498,8 @@ function lines(pred,isV,from,to,a0,a1,g0,w){
   for(let k=from;k<=to;k++){if(!pred(k))continue;const p=Math.round(g0+k*c)+(w%2?.5:0);if(isV){ctx.moveTo(p,a0);ctx.lineTo(p,a1)}else{ctx.moveTo(a0,p);ctx.lineTo(a1,p)}}
   ctx.stroke();
 }
-function markedColumn(){
-  return S.view==='b'?L.W-1-S.mark:S.mark;
+function markedColumn(col=S.mark){
+  return S.view==='b'?L.W-1-col:col;
 }
 function draw(){
   if(!L)return;
@@ -520,15 +521,18 @@ function draw(){
   const k=Math.ceil(S.row/2),hy=gy+(R-k)*c;
   ctx.strokeStyle=cols.acc;ctx.lineWidth=3;ctx.strokeRect(gx-2,hy-1.5,gw+4,c+3);
   if(S.mark!==null){
-    const x=gx+markedColumn()*c;
-    ctx.fillStyle=cols.acc;
-    ctx.fillRect(x,hy,c,c);
-    ctx.strokeStyle='#1f1a2e';
-    ctx.lineWidth=c>=10?2:1;
-    ctx.strokeRect(x+.5,hy+.5,c-1,c-1);
-    if(c>=10){
-      ctx.fillStyle=grid[(R-k)*W+S.mark]===1?cols.ink:cols.cell;
-      ctx.fillRect(x+c*.26,hy+c*.26,c*.48,c*.48);
+    const from=L.selection?.from??S.mark,to=L.selection?.to??S.mark;
+    for(let col=from;col<=to;col++){
+      const x=gx+markedColumn(col)*c;
+      ctx.fillStyle=cols.acc;
+      ctx.fillRect(x,hy,c,c);
+      ctx.strokeStyle='#1f1a2e';
+      ctx.lineWidth=c>=10?2:1;
+      ctx.strokeRect(x+.5,hy+.5,c-1,c-1);
+      if(c>=10){
+        ctx.fillStyle=grid[(R-k)*W+col]===1?cols.ink:cols.cell;
+        ctx.fillRect(x+c*.26,hy+c*.26,c*.48,c*.48);
+      }
     }
   }
   ctx.font='600 11px Archivo, system-ui, sans-serif';ctx.textBaseline='alphabetic';
@@ -583,14 +587,52 @@ function track(){
   const R=L.R,r=S.row,k=Math.ceil(r/2),back=r%2===0;
   $('rn').textContent=`Reihe ${r} von ${2*R}`;
   $('rs').textContent=`Rippe ${k} · `+(back?'Rückreihe, von rechts nach links':'Hinreihe');
-  $('stitch').textContent=S.mark===null?'':`Masche ${back?S.mark+1:L.W-S.mark} von ${L.W}`;
-  const all=`<span class="chip">alles rechts · ${L.W} M</span>`;
-  let h=all;
-  if(back){const rr=runs(R-k);if(rr.some(o=>o.t==='li'))h=rr.map(o=>`<span class="chip ${o.t==='li'?'li':o.t==='re'?'re':'rd'}">${o.n} ${o.t}</span>`).join('')}
-  $('chips').innerHTML=h;
+  const groups=back?runs(R-k):[];
+  if(!groups.some(g=>g.t==='li'))groups.splice(0,groups.length,{n:L.W,t:'all'});
+  let start=0;
+  $('chips').replaceChildren(...groups.map(({n,t})=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='chip '+(t==='Rand'?'rd':t);
+    button.textContent=t==='all'?`alles rechts · ${n} M`:`${n} ${t}`;
+    button.dataset.start=start;
+    start+=n;
+    button.dataset.end=start-1;
+    return button;
+  }));
+  if(S.mark===null)$('chips').scrollTop=0;
+  updateMark();
   $('prog').style.width=(r/(2*R)*100)+'%';
   $('prev').disabled=r<=1;$('next').disabled=r>=2*R;
 }
+function updateMark(){
+  const chips=$('chips'),back=S.row%2===0;
+  const pos=S.mark===null?null:back?S.mark:L.W-1-S.mark;
+  L.selection=null;
+  let label=pos===null?'Gruppe zum Merken antippen':`Masche ${pos+1} von ${L.W}`;
+  if(pos===null)S.group=false;
+  for(const button of chips.children){
+    const start=+button.dataset.start,end=+button.dataset.end;
+    const active=pos!==null&&pos>=start&&pos<=end;
+    button.setAttribute('aria-pressed',active);
+    if(!active)continue;
+    if(S.group){
+      L.selection=back?{from:start,to:end}:{from:L.W-1-end,to:L.W-1-start};
+      if(end>start)label=`Maschen ${start+1}–${end+1} von ${L.W}`;
+    }
+    const top=button.getBoundingClientRect().top-chips.getBoundingClientRect().top;
+    if(top<0||top+button.offsetHeight>chips.clientHeight)chips.scrollTop+=top;
+  }
+  $('stitch').textContent=label;
+}
+$('chips').onclick=e=>{
+  const button=e.target.closest('button');
+  if(!button)return;
+  const start=+button.dataset.start;
+  S.mark=button.getAttribute('aria-pressed')==='true'?null:S.row%2?L.W-1-start:start;
+  S.group=S.mark!==null;
+  updateMark();save();draw();
+};
 function scrollToRow(){
   const k=Math.ceil(S.row/2);
   wrap.scrollTop=TM+(L.R-k)*c+c/2-wrap.clientHeight/2;
@@ -623,6 +665,7 @@ cv.addEventListener('click',e=>{
   const col=S.view==='b'?L.W-1-j:j;
   const sameRow=L.R-i===Math.ceil(S.row/2);
   if(!sameRow)S.row=2*(L.R-i)-(S.view==='f'?1:0);
+  S.group=false;
   S.mark=sameRow&&S.mark===col?null:col;
   track();save();draw();
 });
