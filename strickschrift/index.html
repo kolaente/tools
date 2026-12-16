@@ -417,17 +417,7 @@ if(document.fonts){
 }
 
 /* ---------- PDF ---------- */
-let dlP=null;
-function getDl(){
-  if(!dlP)dlP=(async()=>{
-    for(let t=0;t<24&&!(window.claude&&window.claude.use);t++)await new Promise(r=>setTimeout(r,250));
-    if(!(window.claude&&window.claude.use))return null;
-    try{return await window.claude.use('downloads')}catch(e){return null}
-  })();
-  return dlP;
-}
-const pdfn=$('pdfn'),pdfb=$('pdf'),pdfDefault=pdfn.textContent;
-getDl().then(d=>{if(!d){pdfb.disabled=true;pdfn.textContent='Speichern geht in dieser Ansicht nicht. Öffne die Seite in claude.ai im Browser, um das PDF zu laden.'}});
+const pdfn=$('pdfn'),pdfb=$('pdf');
 function loadPdfLib(){
   if(window.jspdf)return Promise.resolve();
   return new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
@@ -484,20 +474,17 @@ function makePdf(){
     if(y+ls.length*4.2>PH-m){doc.addPage();y=m+8}
     doc.rect(m,y-3,3.2,3.2);doc.text(ls,m+6,y);y+=ls.length*4.2+1.8;
   }
-  return doc.output('arraybuffer');
+  return doc;
 }
 pdfb.onclick=async()=>{
   pdfb.disabled=true;pdfn.textContent='PDF wird erstellt …';
   try{
-    const d=await getDl();
-    if(!d){pdfn.textContent='Speichern geht in dieser Ansicht nicht. Öffne die Seite in claude.ai im Browser.';return}
     await loadPdfLib();
-    const buf=makePdf(),name='Strickschrift '+(S.txt.trim().split(/\s+/)[0]||'Vorlage').replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,24)+'.pdf';
-    await d.save({filename:name,data:buf});
+    const name='Strickschrift '+(S.txt.trim().split(/\s+/)[0]||'Vorlage').replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,24)+'.pdf';
+    makePdf().save(name);
     pdfn.textContent='Gespeichert: '+name;
   }catch(e){
-    const code=e&&e.code;
-    pdfn.textContent=code==='declined'?pdfDefault:code==='host_unavailable'?'Diese App kann keine Dateien speichern. Öffne die Seite im Browser oder am Rechner.':code==='rate_limited'?'Kurz warten und noch mal tippen.':'Das PDF konnte nicht gespeichert werden. Versuch es noch einmal.';
+    pdfn.textContent='Das PDF konnte nicht erstellt werden. Versuch es noch einmal.';
   }finally{pdfb.disabled=false}
 };
 }
