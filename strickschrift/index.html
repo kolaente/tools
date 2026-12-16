@@ -583,18 +583,25 @@ $('fnp').addEventListener('click',e=>{const b=e.target.closest('button[data-fn]'
 $('auto').addEventListener('change',e=>{S.auto=e.target.checked;save()});
 const awake=$('awake'),wakeStatus=$('wakeStatus');
 const wakeKey='strickschrift-awake';
-let screenLock=null,wakeRequest=0;
+let screenLock=null,wakeRequest=0,retryOnInput=false;
 
 function releaseScreen(){
   wakeRequest++;
+  retryOnInput=false;
   const lock=screenLock;
   screenLock=null;
   lock?.release();
 }
 
-async function keepScreenOn(){
+function waitForInput(){
+  retryOnInput=true;
+  wakeStatus.textContent='Tippe auf die Seite, um den Bildschirm wach zu halten.';
+}
+
+async function keepScreenOn(retry=false){
   if(!awake.checked||document.hidden||screenLock)return;
   const request=++wakeRequest;
+  retryOnInput=false;
   wakeStatus.textContent='';
   try{
     const lock=await navigator.wakeLock.request('screen');
@@ -603,24 +610,32 @@ async function keepScreenOn(){
     lock.addEventListener('release',()=>{
       if(screenLock!==lock)return;
       screenLock=null;
-      if(!document.hidden)wakeStatus.textContent='Wachhalten unterbrochen. Zum erneuten Versuch aus- und einschalten.';
+      if(!document.hidden)waitForInput();
     });
   }catch{
-    if(request===wakeRequest)wakeStatus.textContent='Wachhalten nicht möglich. Prüfe den Energiesparmodus und die Browserberechtigungen.';
+    if(request!==wakeRequest)return;
+    if(!retry)waitForInput();
+    else wakeStatus.textContent='Der Browser lässt das Wachhalten nicht zu. Zum erneuten Versuch aus- und einschalten.';
   }
 }
 
 if(navigator.wakeLock){
   try{awake.checked=localStorage.getItem(wakeKey)==='1'}catch{}
-  awake.onchange=()=>{
+  awake.onclick=()=>{
     try{localStorage.setItem(wakeKey,awake.checked?'1':'0')}catch{}
     wakeStatus.textContent='';
     if(awake.checked)keepScreenOn();
     else releaseScreen();
   };
+  // Safari kann nach dem Laden eine neue Nutzereingabe verlangen.
+  const retryWake=e=>{
+    if(retryOnInput&&!awake.parentElement.contains(e.target))keepScreenOn(true);
+  };
+  document.addEventListener('pointerup',retryWake,true);
+  document.addEventListener('keydown',retryWake,true);
   document.addEventListener('visibilitychange',()=>document.hidden?releaseScreen():keepScreenOn());
   addEventListener('pagehide',releaseScreen);
-  addEventListener('pageshow',keepScreenOn);
+  addEventListener('pageshow',()=>keepScreenOn());
 }else{
   awake.disabled=true;
   wakeStatus.textContent='Wachhalten ist in diesem Browser nicht verfügbar.';
