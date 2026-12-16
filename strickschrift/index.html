@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Strickschrift</title>
-<meta name="claude:search" content="Ein Generator für Strickschrift: Man tippt einen Text ein, wählt Maschenzahl, Schrifthöhe und Abstände und erhält ein Karomuster (Strickdiagramm) für kraus rechts gestrickte Schrift mit glatten Buchstaben. Es gibt eine normale und eine gespiegelte Ansicht für die Rückreihen, einen Reihenzähler mit Anleitung wie „4 re, 2 li“ und ein PDF zum Ausdrucken. Ähnlich einem Pixel-Font-Chart oder Strickmuster-Designer.">
+<meta name="claude:search" content="Strickschrift aus Text oder Bildern erzeugen. Maschenprobe einstellen, Bildmotive im Raster nachzeichnen und korrigieren. Mit gespiegelten Rückreihen, Reihenzähler und PDF zum Ausdrucken.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -28,7 +28,7 @@ h1{font:800 clamp(32px,6vw,46px)/1.05 Archivo,system-ui,sans-serif;margin:0 0 8p
 </style>
 <header class="band"><div class="in">
 <h1>Strickschrift</h1>
-<p>Text eintippen, Maschenzahl wählen, fertig ist die Vorlage für kraus rechts mit glatten Buchstaben. Mit gespiegelter Ansicht für die Rückreihen und Reihenzähler.</p>
+<p>Text eintippen oder Bild laden, Maschenzahl wählen, fertig ist die Vorlage für kraus rechts mit glattem Motiv. Mit gespiegelter Ansicht für die Rückreihen und Reihenzähler.</p>
 </div></header>
 
 <style>
@@ -61,10 +61,38 @@ select{width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;
 <div><label class="lbl" for="motif">Motiv</label>
 <div class="motifs">
 <select id="motif"></select>
-<button class="btn" type="button" id="newMotif">+ Neu</button>
+<button class="btn" type="button" id="newMotif">+ Text</button>
 <button class="btn" type="button" id="deleteMotif">Löschen</button>
 </div>
 <p class="msg" id="storageError" role="alert"></p></div>
+<style>
+[hidden]{display:none!important}
+#motif,.ctl,.chart{min-width:0}
+#upload{height:auto;padding:12px;border-style:dashed}
+#upload:hover,#upload.over{border-color:var(--ink);background:var(--cell)}
+#upload small{display:block;font-weight:400;margin-top:4px}
+#picture,#editor{display:grid;gap:10px}
+#picture input[type=range],#editor input{width:100%;margin:5px 0;accent-color:var(--ink)}
+#picture summary{cursor:pointer;font-weight:600}
+#picture details label{display:block;margin-top:10px}
+#editor{padding:10px;background:var(--card);border-radius:12px}
+#editor select{width:auto}
+#editor .btn{font-size:14px;padding:0 8px}
+#cv.paint{cursor:crosshair;touch-action:none}
+</style>
+<input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp">
+<button class="btn" id="upload">+ Bild als neues Motiv<small>PNG, JPG oder WebP hier ablegen</small></button>
+<p class="msg" role="alert" id="fileError"></p>
+<div id="picture" hidden>
+<label>Schwellenwert <output id="level"></output><input type="range" id="threshold" min="0" max="256"></label>
+<label><input type="checkbox" id="invert"> Hell und dunkel tauschen</label>
+<details><summary>Bildausschnitt</summary>
+<label>Vergrößerung<input type="range" id="scale" min="100" max="500"></label>
+<label>Horizontal verschieben<input type="range" id="panX" min="0" max="100"></label>
+<label>Vertikal verschieben<input type="range" id="panY" min="0" max="100"></label>
+</details>
+<p class="sum">Maschenprobe pro 10 cm · 1 Rippe = 2 Reihen</p>
+</div>
 <div><label class="lbl" for="txt">Text (Enter = neue Zeile)</label><textarea id="txt" rows="3" spellcheck="false" autocapitalize="characters"></textarea></div>
 <div><span class="lbl" id="fn_l">Schriftart</span>
 <div class="al" id="fnp" role="group" aria-labelledby="fn_l"><button type="button" data-fn="s">Schlicht</button><button type="button" data-fn="b">Block</button><button type="button" data-fn="r">Retro</button></div></div>
@@ -95,6 +123,19 @@ select{width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;
 <div class="bar">
 <div class="seg" role="group" aria-label="Ansicht"><button id="vf" type="button">Vorderseite</button><button id="vb" type="button">Rückreihe ⇆</button></div>
 <div class="zm"><button class="btn" id="zo" type="button" aria-label="Verkleinern">−</button><button class="btn" id="zfit" type="button">Einpassen</button><button class="btn" id="zi" type="button" aria-label="Vergrößern">+</button></div>
+</div>
+<div id="editor" hidden>
+<div class="bar">
+<div id="tools" class="seg" role="group" aria-label="Werkzeug">
+<button data-tool="move">Navigieren</button><button data-tool="pen">Stift</button><button data-tool="erase">Radierer</button>
+</div>
+<select id="brush" aria-label="Pinselgröße"><option value="1">1 × 1</option><option value="3">3 × 3</option><option value="5">5 × 5</option></select>
+</div>
+<div class="bar">
+<button class="btn" id="undo">↶ Zurück</button><button class="btn" id="redo">↷ Vor</button>
+<button class="btn" id="clearEdits">Korrekturen löschen</button>
+</div>
+<label class="sum">Original einblenden <output id="opacity">0 %</output><input type="range" min="0" max="100" value="0" id="overlay"></label>
 </div>
 <p class="leg" id="leg"></p>
 <div class="wrap" id="wrap"><div id="inner"><canvas id="cv" aria-label="Strickvorlage als Karomuster"></canvas></div></div>
@@ -153,8 +194,8 @@ select{width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;
 <ol>
 <li><b>Ein Kästchen = 1 Masche × 1 Rippe</b><span>Eine Rippe sind 2 Reihen. Rippe 1 ist unten, Reihe 1 ist eine Hinreihe.</span></li>
 <li><b>Hinreihen: alles rechts</b><span>In den ungeraden Reihen strickst du einfach durch.</span></li>
-<li><b>Rückreihen: gespiegelt lesen</b><span>Von rechts nach links: dunkles Kästchen links, helles rechts. So erscheinen die Buchstaben vorne glatt.</span></li>
-<li><b>Springen</b><span>Tippe im Raster auf eine Rippe, um den Zähler dorthin zu setzen. Am Rechner gehen auch die Pfeiltasten.</span></li>
+<li><b>Rückreihen: gespiegelt lesen</b><span>Von rechts nach links: dunkles Kästchen links, helles rechts. So erscheint das Motiv vorne glatt.</span></li>
+<li><b>Springen</b><span>Im Modus „Navigieren“ oder bei Textmotiven tippst du im Raster auf eine Rippe, um den Zähler dorthin zu setzen. Am Rechner gehen auch die Pfeiltasten.</span></li>
 </ol>
 </section>
 
@@ -168,8 +209,8 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const F7={A:'.###./#...#/#...#/#####/#...#/#...#/#...#',B:'####./#...#/#...#/####./#...#/#...#/####.',C:'.###./#...#/#..../#..../#..../#...#/.###.',D:'####./#...#/#...#/#...#/#...#/#...#/####.',E:'####/#.../#.../####/#.../#.../####',F:'####/#.../#.../####/#.../#.../#...',G:'.###./#...#/#..../#.###/#...#/#...#/.###.',H:'#...#/#...#/#...#/#####/#...#/#...#/#...#',I:'#/#/#/#/#/#/#',J:'..###/...#./...#./...#./#..#./#..#./.##..',K:'#...#/#..#./#.#../##.../#.#../#..#./#...#',L:'#..../#..../#..../#..../#..../#..../#####',M:'#...#/##.##/#.#.#/#.#.#/#...#/#...#/#...#',N:'#...#/#...#/##..#/#.#.#/#..##/#...#/#...#',O:'.###./#...#/#...#/#...#/#...#/#...#/.###.',P:'####./#...#/#...#/####./#..../#..../#....',Q:'.###./#...#/#...#/#...#/#.#.#/#..#./.##.#',R:'####./#...#/#...#/####./#.#../#..#./#...#',S:'.####/#..../#..../.###./....#/....#/####.',T:'#####/..#../..#../..#../..#../..#../..#..',U:'#...#/#...#/#...#/#...#/#...#/#...#/.###.',V:'#...#/#...#/#...#/#...#/#...#/.#.#./..#..',W:'#...#/#...#/#...#/#.#.#/#.#.#/#.#.#/.###.',X:'#...#/#...#/.#.#./..#../.#.#./#...#/#...#',Y:'#...#/#...#/.#.#./..#../..#../..#../..#..',Z:'#####/....#/...#./..#../.#.../#..../#####','Ä':'.#.#./...../.###./#...#/#####/#...#/#...#','Ö':'.#.#./...../.###./#...#/#...#/#...#/.###.','Ü':'.#.#./...../#...#/#...#/#...#/#...#/.###.','ß':'.##../#..#./#..#./#.#../#..#./#..#./#.##.',0:'.###./#...#/#..##/#.#.#/##..#/#...#/.###.',1:'..#../.##../..#../..#../..#../..#../.###.',2:'.###./#...#/....#/...#./..#../.#.../#####',3:'####./....#/....#/.###./....#/....#/####.',4:'...#./..##./.#.#./#..#./#####/...#./...#.',5:'#####/#..../####./....#/....#/#...#/.###.',6:'.###./#..../#..../####./#...#/#...#/.###.',7:'#####/....#/...#./..#../.#.../.#.../.#...',8:'.###./#...#/#...#/.###./#...#/#...#/.###.',9:'.###./#...#/#...#/.####/....#/....#/.###.','.':'././././././#',',':'../../../../../.#/#.','!':'#/#/#/#/#/./#','?':'.###./#...#/....#/...#./..#../...../..#..','-':'.../.../.../###/.../.../...',':':'./#/./././#/.',"'":'#/#/./././././','+':'...../..#../..#../#####/..#../..#../.....','♥':'...../##.##/#####/#####/.###./..#../.....','/':'....#/....#/...#./..#../.#.../#..../#....'};
 const F5={A:'.#./#.#/###/#.#/#.#',B:'##./#.#/##./#.#/##.',C:'.##/#../#../#../.##',D:'##./#.#/#.#/#.#/##.',E:'##/#./##/#./##',F:'##/#./##/#./#.',G:'.##./#.../#.##/#..#/.##.',H:'#.#/#.#/###/#.#/#.#',I:'#/#/#/#/#',J:'..#/..#/..#/#.#/.#.',K:'#..#/#.#./##../#.#./#..#',L:'#../#../#../#../###',M:'#...#/##.##/#.#.#/#...#/#...#',N:'#..#/##.#/#.##/#..#/#..#',O:'.##./#..#/#..#/#..#/.##.',P:'##./#.#/##./#../#..',Q:'.##./#..#/#..#/#.#./.#.#',R:'##./#.#/##./#.#/#.#',S:'.##/#../.#./..#/##.',T:'###/.#./.#./.#./.#.',U:'#..#/#..#/#..#/#..#/.##.',V:'#.#/#.#/#.#/#.#/.#.',W:'#...#/#...#/#.#.#/##.##/#...#',X:'#.#/#.#/.#./#.#/#.#',Y:'#.#/#.#/.#./.#./.#.',Z:'###/..#/.#./#../###','Ä':'#..#/.##./#..#/####/#..#','Ö':'#..#/.##./#..#/#..#/.##.','Ü':'#..#/..../#..#/#..#/.##.','ß':'.##./#..#/#.#./#..#/#.#.',0:'###/#.#/#.#/#.#/###',1:'.#./##./.#./.#./###',2:'###/..#/###/#../###',3:'###/..#/.##/..#/###',4:'#.#/#.#/###/..#/..#',5:'###/#../###/..#/###',6:'###/#../###/#.#/###',7:'###/..#/.#./.#./.#.',8:'###/#.#/###/#.#/###',9:'###/#.#/###/..#/###','.':'././././#',',':'../../../.#/#.','!':'#/#/#/./#','?':'###/..#/.##/.../.#.','-':'.../.../###/.../...',':':'./#/./#/.',"'":'#/#/././.','+':'.../.#./###/.#./...','♥':'.#.#./#####/#####/.###./..#..','/':'..#/..#/.#./#../#..'};
 
-const FIELDS=[['w','Maschen (Breite)',5,400],['h','Schrifthöhe (Rippen)',5,60],['lw','Buchstabenbreite (0 = auto)',0,80],['sw','Strichstärke',1,12],['ls','Buchstabenabstand',0,12],['ws','Wortabstand',1,30],['lg','Zeilenabstand (Rippen)',0,40],['rm','Randmaschen je Seite',0,10],['mt','Leerrippen oben',0,60],['mb','Leerrippen unten',0,60]];
-const DEF={txt:'Liebe Wolle',fn:'s',w:40,h:7,lw:0,sw:1,ls:1,ws:3,lg:3,mt:3,mb:3,rm:1,al:'c',row:1,view:'f',auto:true,cell:0};
+const FIELDS=[['stitches','Maschen',1,200],['ridges','Rippen',1,200],['w','Maschen (Breite)',5,400],['h','Schrifthöhe (Rippen)',5,60],['lw','Buchstabenbreite (0 = auto)',0,80],['sw','Strichstärke',1,12],['ls','Buchstabenabstand',0,12],['ws','Wortabstand',1,30],['lg','Zeilenabstand (Rippen)',0,40],['rm','Randmaschen je Seite',0,10],['mt','Leerrippen oben',0,60],['mb','Leerrippen unten',0,60]];
+const DEF={stitches:20,ridges:20,txt:'Liebe Wolle',fn:'s',w:40,h:7,lw:0,sw:1,ls:1,ws:3,lg:3,mt:3,mb:3,rm:1,al:'c',row:1,view:'f',auto:true,cell:0};
 const KEY='strickschrift-v2';
 function loadMotifs(){
   try{
@@ -247,6 +288,143 @@ function glyph(ch,H,t,fn,lw,tw){
 const norm=c=>c==='ß'||c==='ẞ'?'ß':(c==='❤'||c==='♡'||c==='❤️')?'♥':c.toUpperCase();
 
 /* ---------- Layout ---------- */
+let source=null,tool='move',stroke=null;
+const undo=[],redo=[];
+const sample=document.createElement('canvas');
+const sampler=sample.getContext('2d',{willReadFrequently:true});
+
+async function importImage(file){
+  $('fileError').textContent='';
+  try{
+    if(!['image/png','image/jpeg','image/webp'].includes(file?.type))throw Error();
+    const bitmap=await createImageBitmap(file);
+    const canvas=document.createElement('canvas');
+    const ratio=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));
+    canvas.width=Math.max(1,Math.round(bitmap.width*ratio));
+    canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+    bitmap.close();
+    const image=canvas.toDataURL('image/webp',0.92);
+    motifs.push({...DEF,txt:file.name,image,threshold:128,invert:false,scale:100,panX:50,panY:50,edits:{}});
+    selectMotif(motifs.length-1);
+  }catch{
+    $('fileError').textContent='Bild konnte nicht geladen werden. Bitte PNG, JPG oder WebP wählen.';
+  }
+}
+$('upload').onclick=()=>$('file').click();
+$('file').onchange=e=>{importImage(e.target.files[0]);e.target.value=''};
+$('upload').ondragover=e=>{e.preventDefault();$('upload').classList.add('over')};
+$('upload').ondragleave=()=>$('upload').classList.remove('over');
+$('upload').ondrop=e=>{
+  e.preventDefault();
+  $('upload').classList.remove('over');
+  importImage(e.dataTransfer.files[0]);
+};
+
+function layoutImage(){
+  const W=S.w,rm=Math.min(S.rm,Math.floor((W-1)/2)),width=W-2*rm;
+  const sw=source.width*100/S.scale,sh=source.height*100/S.scale;
+  const crop=[(source.width-sw)*S.panX/100,(source.height-sh)*S.panY/100,sw,sh];
+  const height=Math.max(1,Math.round(width*sh/sw*S.ridges/S.stitches));
+  const H=Math.min(height,800),R=H+S.mt+S.mb,grid=new Uint8Array(W*R);
+  sample.width=width;sample.height=H;
+  sampler.imageSmoothingQuality='high';
+  sampler.drawImage(source,...crop,0,0,width,H);
+  const pixels=sampler.getImageData(0,0,width,H).data;
+  for(let y=0;y<R;y++){
+    grid.fill(2,y*W,y*W+rm);
+    grid.fill(2,(y+1)*W-rm,(y+1)*W);
+  }
+  for(let i=0;i<width*H;i++){
+    const p=i*4,alpha=pixels[p+3]/255;
+    const light=(.299*pixels[p]+.587*pixels[p+1]+.114*pixels[p+2])*alpha+255*(1-alpha);
+    grid[(S.mt+Math.floor(i/width))*W+rm+i%width]=alpha>0&&((light<S.threshold)!==S.invert);
+  }
+  const key=width+'x'+H;
+  const edits=S.edits[key]??={};
+  for(const [i,value] of Object.entries(edits)){
+    grid[(S.mt+Math.floor(i/width))*W+rm+i%width]=value;
+  }
+  return {W,R,rm,width,H,crop,grid,key,edits,limited:height>H};
+}
+
+function drawSource(x,y,back){
+  if(!source||!L.crop||!+$('overlay').value)return;
+  ctx.save();
+  ctx.globalAlpha=$('overlay').value/100;
+  ctx.translate(x+(back?L.W-L.rm:L.rm)*c,y+S.mt*c);
+  if(back)ctx.scale(-1,1);
+  ctx.drawImage(source,...L.crop,0,0,L.width*c,L.H*c);
+  ctx.restore();
+}
+
+function setTool(value){
+  tool=value;
+  cv.classList.toggle('paint',tool!=='move');
+  for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.tool===tool);
+}
+$('tools').onclick=e=>{if(e.target.dataset.tool)setTool(e.target.dataset.tool)};
+$('overlay').oninput=e=>{$('opacity').value=e.target.value+' %';draw()};
+const sliders=['threshold','scale','panX','panY'];
+for(const k of sliders)$(k).oninput=e=>{S[k]=+e.target.value;rebuild()};
+$('invert').onchange=e=>{S.invert=e.target.checked;rebuild()};
+
+function historyUI(){
+  $('undo').disabled=!undo.length;
+  $('redo').disabled=!redo.length;
+  $('clearEdits').disabled=!Object.keys(L.edits).length;
+}
+function record(before){
+  undo.push(before);
+  if(undo.length>50)undo.shift();
+  redo.length=0;
+  historyUI();track();save();
+}
+function restore(from,to){
+  to.push(L.edits);
+  S.edits[L.key]=from.pop();
+  rebuild();
+}
+$('undo').onclick=()=>restore(undo,redo);
+$('redo').onclick=()=>restore(redo,undo);
+$('clearEdits').onclick=()=>{
+  const before=L.edits;
+  S.edits[L.key]={};
+  rebuild();record(before);
+};
+function paint(e){
+  if(stroke?.id!==e.pointerId)return;
+  const rect=cv.getBoundingClientRect(),px=e.clientX-rect.left,py=e.clientY-rect.top;
+  const j=Math.floor((px-geo.gx)/c);
+  const x=(S.view==='b'?L.W-1-j:j)-L.rm,y=Math.floor((py-geo.gy)/c)-S.mt;
+  if(px<LM||py<TM||x<0||x>=L.width||y<0||y>=L.H){stroke.last=null;return}
+  const [a,b]=stroke.last||[x,y],steps=Math.max(1,Math.abs(x-a),Math.abs(y-b));
+  const radius=(+$('brush').value-1)/2,value=Number(tool==='pen');
+  for(let n=1;n<=steps;n++){
+    const u=Math.round(a+(x-a)*n/steps),v=Math.round(b+(y-b)*n/steps);
+    for(let r=Math.max(0,v-radius);r<=Math.min(L.H-1,v+radius);r++){
+      for(let col=Math.max(0,u-radius);col<=Math.min(L.width-1,u+radius);col++){
+        L.edits[r*L.width+col]=value;
+        L.grid[(S.mt+r)*L.W+L.rm+col]=value;
+        stroke.changed=true;
+      }
+    }
+  }
+  stroke.last=[x,y];redraw();
+}
+$('cv').onpointerdown=e=>{
+  if(tool==='move'||stroke||e.button!==0||!L?.edits)return;
+  cv.setPointerCapture(e.pointerId);
+  stroke={id:e.pointerId,before:{...L.edits}};
+  paint(e);
+};
+$('cv').onpointermove=paint;
+$('cv').onlostpointercapture=e=>{
+  if(stroke?.id!==e.pointerId)return;
+  if(stroke.changed)record(stroke.before);
+  stroke=null;
+};
+
 function layout(){
   const H=S.h,W=S.w,t=strokeT(H,S.sw),rm=Math.min(S.rm,Math.floor((W-1)/2)),inner=W-2*rm;
   const unk=new Set(),tooWide=[],lines=[];
@@ -297,7 +475,11 @@ const wrap=$('wrap'),inner=$('inner'),cv=$('cv'),ctx=cv.getContext('2d');
 const TM=24,LM=40,PAD=14;
 let L=null,c=16,cols={},geo={dpr:1,gx:0,gy:0,TW:0,TH:0},raf=0;
 function readCols(){const g=id=>getComputedStyle($(id)).color;cols={bg:g('pBg'),cell:g('pCell'),ink:g('pInk'),rand:g('pRand'),grid:g('pGrid'),grid2:g('pGrid2'),acc:g('pAcc'),muted:g('pMuted')}}
-const fitC=()=>clamp(Math.floor((wrap.clientWidth-LM-PAD)/L.W),5,36);
+function fitC(){
+  const width=(wrap.clientWidth-LM-PAD)/L.W;
+  const height=(Math.max(260,innerHeight*.58)-TM-PAD-4)/L.R;
+  return clamp(Math.floor(S.image?Math.min(width,height):width),5,36);
+}
 function size(){
   c=S.cell?clamp(S.cell,4,60):fitC();
   const TW=LM+L.W*c+PAD,TH=TM+L.R*c+PAD;
@@ -325,6 +507,7 @@ function draw(){
   ctx.fillStyle=cols.cell;ctx.fillRect(gx+j0*c,gy+i0*c,(j1-j0)*c,(i1-i0)*c);
   const B=S.view==='b';
   for(let i=i0;i<i1;i++)for(let j=j0;j<j1;j++){const v=grid[i*W+(B?W-1-j:j)];if(v){ctx.fillStyle=v===1?cols.ink:cols.rand;ctx.fillRect(gx+j*c,gy+i*c,c,c)}}
+  drawSource(gx,gy,B);
   const ya=gy+i0*c,yb=gy+i1*c,xa=gx+j0*c,xb=gx+j1*c;
   if(c>=5){ctx.strokeStyle=cols.grid;lines(j=>(W-j)%5!==0,true,j0,j1,ya,yb,gx,1);lines(i=>(R-i)%5!==0,false,i0,i1,xa,xb,gy,1)}
   ctx.strokeStyle=cols.grid2;
@@ -354,7 +537,7 @@ const redraw=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
 $('fields').innerHTML=FIELDS.map(([k,l])=>`<div><label class="lbl" for="f_${k}">${l}</label><div class="num"><button type="button" data-k="${k}" data-d="-1" aria-label="${l} weniger">−</button><input id="f_${k}" type="number" inputmode="numeric"><button type="button" data-k="${k}" data-d="1" aria-label="${l} mehr">+</button></div></div>`).join('');
 FIELDS.forEach(([k,,mn,mx])=>{
   const el=$('f_'+k);el.min=mn;el.max=mx;
-  el.addEventListener('input',()=>{const v=parseInt(el.value,10);if(!isNaN(v)){S[k]=clamp(v,mn,mx);soon()}});
+  el.addEventListener('input',()=>{const v=parseInt(el.value,10);if(!isNaN(v)){S[k]=clamp(v,mn,mx);if(S.image)rebuild();else soon()}});
   el.addEventListener('change',()=>{el.value=S[k]});
 });
 $('fields').addEventListener('click',e=>{
@@ -375,7 +558,7 @@ function viewUI(){
   $('vf').setAttribute('aria-pressed',S.view==='f');$('vb').setAttribute('aria-pressed',S.view==='b');
   $('leg').innerHTML=S.view==='b'
     ?'<b>Rückreihe, gespiegelt:</b> von rechts nach links lesen. <span class="sw d"></span>links stricken <span class="sw"></span>rechts stricken'
-    :'<b>Vorderseite:</b> so sieht dein Strickstück aus. <span class="sw d"></span>glatte Buchstaben <span class="sw"></span>kraus';
+    :'<b>Vorderseite:</b> so sieht dein Strickstück aus. <span class="sw d"></span>glattes Motiv <span class="sw"></span>kraus';
 }
 function setView(v){S.view=v;viewUI();save();draw()}
 $('vf').onclick=()=>setView('f');$('vb').onclick=()=>setView('b');
@@ -405,11 +588,12 @@ $('prev').onclick=()=>setRow(S.row-1,true);
 $('next').onclick=()=>setRow(S.row+1,true);
 $('reset').onclick=()=>setRow(1,true);
 document.addEventListener('keydown',e=>{
-  if(e.target.closest('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(!L||$('chartbox').hidden||e.target.closest('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.key==='ArrowRight'){e.preventDefault();setRow(S.row+1,true)}
   else if(e.key==='ArrowLeft'){e.preventDefault();setRow(S.row-1,true)}
 });
 cv.addEventListener('click',e=>{
+  if(tool!=='move')return;
   const b=cv.getBoundingClientRect(),i=Math.floor((e.clientY-b.top-geo.gy)/c);
   if(e.clientY-b.top<TM||i<0||i>=L.R)return;
   setRow(2*(L.R-i)-1,false);
@@ -418,6 +602,14 @@ function zoom(f){S.cell=f?clamp(Math.round(c*f),4,60):0;size();scrollToRow();dra
 $('zi').onclick=()=>zoom(1.3);$('zo').onclick=()=>zoom(1/1.3);$('zfit').onclick=()=>zoom(0);
 
 function info(){
+  if(S.image){
+    $('level').value=S.threshold;
+    $('panX').disabled=$('panY').disabled=S.scale===100;
+    $('sum').textContent=`${L.W} Maschen × ${L.R} Rippen = ${2*L.R} Reihen · Bild ${L.width} × ${L.H} · Korrekturen werden je Rastergröße gespeichert.`;
+    $('msg').textContent=L.limited?'Bild auf 800 Rippen begrenzt. Für korrekte Proportionen die Breite reduzieren.':'';
+    historyUI();
+    return;
+  }
   $('sum').textContent=`${L.W} Maschen × ${L.R} Rippen = ${2*L.R} Reihen · Text ist ${L.maxW} Maschen breit · ${FONTS[S.fn].n}, Buchstaben ${L.H} Rippen hoch und ${L.hw} Maschen breit (H), Strichstärke ${L.t}`+(S.fn==='r'&&L.H-L.t>=6?` (senkrecht ${2*L.t})`:'');
   const m=[];
   if(!L.n)m.push('Gib oben einen Text ein.');
@@ -428,7 +620,11 @@ function info(){
   $('msg').textContent=m.join('\n');
 }
 function rebuild(){
-  L=layout();S.row=clamp(S.row,1,2*L.R);
+  if(S.image&&!source)return;
+  const previous=L?.key;
+  L=S.image?layoutImage():layout();
+  if(previous!==L.key)undo.length=redo.length=0;
+  S.row=clamp(S.row,1,2*L.R);
   size();viewUI();track();info();draw();save();
 }
 let tm=0;const soon=()=>{clearTimeout(tm);tm=setTimeout(rebuild,140)};
@@ -443,6 +639,12 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readCo
 
 function selectMotif(index){
   clearTimeout(tm);
+  stroke=null;
+  undo.length=redo.length=0;
+  setTool('move');
+  $('overlay').value=0;
+  $('opacity').value='0 %';
+  $('fileError').textContent='';
   active=index;
   S=motifs[active]={...DEF,...motifs[active]};
   if(!['l','c','r','j'].includes(S.al))S.al='c';
@@ -455,7 +657,28 @@ function selectMotif(index){
   FIELDS.forEach(([k,,mn,mx])=>{
     $('f_'+k).value=S[k]=clamp(Number.isFinite(S[k])?S[k]:DEF[k],mn,mx);
   });
-  alUI();rebuild();scrollToRow();draw();
+  const image=!!S.image;
+  for(const id of ['txt','fnp','alp'])$(id).parentElement.hidden=image;
+  for(const [k] of FIELDS){
+    $('f_'+k).parentElement.parentElement.hidden=image
+      ? !['stitches','ridges','w','rm','mt','mb'].includes(k)
+      : ['stitches','ridges'].includes(k);
+  }
+  $('picture').hidden=$('editor').hidden=!image;
+  source=null;
+  alUI();
+  function ready(){
+    $('chartbox').hidden=false;
+    rebuild();scrollToRow();draw();
+  }
+  if(!image){ready();return}
+  $('chartbox').hidden=true;
+  for(const k of sliders)$(k).value=S[k];
+  $('invert').checked=S.invert;
+  const img=new Image(),motif=S;
+  img.onload=()=>{if(S===motif){source=img;ready()}};
+  img.onerror=()=>{if(S===motif)$('fileError').textContent='Bild konnte nicht geöffnet werden.'};
+  img.src=S.image;
 }
 $('motif').onchange=e=>selectMotif(e.target.selectedIndex);
 $('newMotif').onclick=()=>{
@@ -503,7 +726,7 @@ function chartPdf(doc,v,title){
     for(let j=j0;j<j1;j++){const k=W-j;if(k===1||k%5===0)doc.text(String(k),ox+(j-j0)*cc+cc/2,oy-1.3,{align:'center'})}
     for(let i=i0;i<i1;i++){const k=R-i;if(cc>=4||k===1||k%5===0){const y=oy+(i-i0)*cc+cc*.72;doc.text(String(k),ox-1.2,y,{align:'right'});doc.text(String(k),ox+gw+1.2,y)}}
     doc.setFontSize(9);doc.setTextColor(60);
-    const lg=v==='b'?'Rückreihe: von rechts nach links lesen. Dunkel = links stricken, hell = rechts stricken. Oben Maschen in Strickrichtung, seitlich Rippen (1 = unten).':'Vorderseite: dunkel = glatte Buchstaben, hell = kraus. Oben Maschen, seitlich Rippen (1 = unten).';
+    const lg=v==='b'?'Rückreihe: von rechts nach links lesen. Dunkel = links stricken, hell = rechts stricken. Oben Maschen in Strickrichtung, seitlich Rippen (1 = unten).':'Vorderseite: dunkel = glattes Motiv, hell = kraus. Oben Maschen, seitlich Rippen (1 = unten).';
     doc.text(doc.splitTextToSize(cl(lg),PW-2*m),m,oy+gh+6);
   }
 }
@@ -512,10 +735,15 @@ function makePdf(){
   let y=m+8;
   const put=(t,o={})=>{const s=o.s||11;doc.setFont('helvetica',o.b?'bold':'normal');doc.setFontSize(s);doc.setTextColor(20);doc.splitTextToSize(cl(t),PW-2*m).forEach(l=>{if(y>PH-m){doc.addPage();y=m+6}doc.text(l,m,y);y+=s*.46});y+=o.gap||1.5};
   put('Strickschrift',{b:1,s:22,gap:4});
-  put('Text: '+S.txt.trim().replace(/\s*\n\s*/g,' / ').toUpperCase(),{b:1,s:12});
-  put(`${W} Maschen × ${R} Rippen = ${2*R} Reihen. Schriftart ${FONTS[S.fn].n}, ${L.H} Rippen hoch, ${L.hw} Maschen breit (H), Strichstärke ${L.t}${S.fn==='r'&&L.H-L.t>=6?' (senkrecht '+2*L.t+')':''}, Buchstabenabstand ${S.ls}, Zeilenabstand ${S.lg}, Ausrichtung: ${{l:'links',c:'mittig',r:'rechts',j:'Blocksatz'}[S.al]}.`,{gap:5});
+  if(S.image){
+    put('Bild: '+S.txt,{b:1,s:12});
+    put(`${W} Maschen × ${R} Rippen = ${2*R} Reihen. Maschenprobe: ${S.stitches} Maschen und ${S.ridges} Rippen pro 10 cm.`,{gap:5});
+  }else{
+    put('Text: '+S.txt.trim().replace(/\s*\n\s*/g,' / ').toUpperCase(),{b:1,s:12});
+    put(`${W} Maschen × ${R} Rippen = ${2*R} Reihen. Schriftart ${FONTS[S.fn].n}, ${L.H} Rippen hoch, ${L.hw} Maschen breit (H), Strichstärke ${L.t}${S.fn==='r'&&L.H-L.t>=6?' (senkrecht '+2*L.t+')':''}, Buchstabenabstand ${S.ls}, Zeilenabstand ${S.lg}, Ausrichtung: ${{l:'links',c:'mittig',r:'rechts',j:'Blocksatz'}[S.al]}.`,{gap:5});
+  }
   put('So strickst du',{b:1,s:13});
-  put('- Kraus rechts mit glatten Buchstaben. Ein Kästchen = 1 Masche × 1 Rippe (2 Reihen). Rippe 1 ist unten.');
+  put('- Kraus rechts mit glattem Motiv. Ein Kästchen = 1 Masche × 1 Rippe (2 Reihen). Rippe 1 ist unten.');
   put('- Reihe 1 ist eine Hinreihe. Alle Hinreihen (ungerade Reihen) strickst du komplett rechts.');
   put('- Rückreihen (gerade Reihen): die gespiegelte Vorlage von rechts nach links lesen. Dunkel = links stricken, hell = rechts stricken.');
   if(L.rm)put('- Graue Kästchen am Rand sind Randmaschen.');
@@ -538,7 +766,7 @@ pdfb.onclick=async()=>{
   pdfb.disabled=true;pdfn.textContent='PDF wird erstellt …';
   try{
     await loadPdfLib();
-    const name='Strickschrift '+(S.txt.trim().split(/\s+/)[0]||'Vorlage').replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,24)+'.pdf';
+    const name='Strickschrift '+((S.image?S.txt.slice(0,S.txt.lastIndexOf('.')):S.txt).trim().split(/\s+/)[0]||'Vorlage').replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,24)+'.pdf';
     makePdf().save(name);
     pdfn.textContent='Gespeichert: '+name;
   }catch(e){
