@@ -146,6 +146,7 @@ select{width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;
 .trk .row{display:flex;align-items:center;gap:10px}
 .trk .mid{flex:1;text-align:center}
 .trk b{font:800 22px/1.15 Archivo,system-ui,sans-serif;display:block}
+#stitch{display:block;color:var(--ink);font-weight:700}
 .trk small{font-size:14px;color:var(--muted)}
 .big{flex:none;width:56px;height:56px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font:700 24px Archivo,system-ui,sans-serif;cursor:pointer}
 .big:disabled{opacity:.3}
@@ -162,7 +163,7 @@ select{width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;
 <div class="trk" aria-label="Reihenzähler">
 <div class="row">
 <button class="big" id="prev" type="button" aria-label="Vorige Reihe">‹</button>
-<div class="mid"><b id="rn"></b><small id="rs"></small></div>
+<div class="mid"><b id="rn"></b><small id="rs"></small><small id="stitch" role="status"></small></div>
 <button class="big" id="next" type="button" aria-label="Nächste Reihe">›</button>
 </div>
 <div class="chips" id="chips" aria-live="polite"></div>
@@ -195,7 +196,7 @@ select{width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;
 <li><b>Ein Kästchen = 1 Masche × 1 Rippe</b><span>Eine Rippe sind 2 Reihen. Rippe 1 ist unten, Reihe 1 ist eine Hinreihe.</span></li>
 <li><b>Hinreihen: alles rechts</b><span>In den ungeraden Reihen strickst du einfach durch.</span></li>
 <li><b>Rückreihen: gespiegelt lesen</b><span>Von rechts nach links: dunkles Kästchen links, helles rechts. So erscheint das Motiv vorne glatt.</span></li>
-<li><b>Springen</b><span>Im Modus „Navigieren“ oder bei Textmotiven tippst du im Raster auf eine Rippe, um den Zähler dorthin zu setzen. Am Rechner gehen auch die Pfeiltasten.</span></li>
+<li><b>Masche merken</b><span>Tippe auf ein Kästchen, bei Bildmotiven im Modus „Navigieren“. Ein zweiter Tipp entfernt die Markierung. Die Maschennummer zählt in Strickrichtung. Beim Reihenwechsel wird die Markierung gelöscht.</span></li>
 </ol>
 </section>
 
@@ -210,7 +211,7 @@ const F7={A:'.###./#...#/#...#/#####/#...#/#...#/#...#',B:'####./#...#/#...#/###
 const F5={A:'.#./#.#/###/#.#/#.#',B:'##./#.#/##./#.#/##.',C:'.##/#../#../#../.##',D:'##./#.#/#.#/#.#/##.',E:'##/#./##/#./##',F:'##/#./##/#./#.',G:'.##./#.../#.##/#..#/.##.',H:'#.#/#.#/###/#.#/#.#',I:'#/#/#/#/#',J:'..#/..#/..#/#.#/.#.',K:'#..#/#.#./##../#.#./#..#',L:'#../#../#../#../###',M:'#...#/##.##/#.#.#/#...#/#...#',N:'#..#/##.#/#.##/#..#/#..#',O:'.##./#..#/#..#/#..#/.##.',P:'##./#.#/##./#../#..',Q:'.##./#..#/#..#/#.#./.#.#',R:'##./#.#/##./#.#/#.#',S:'.##/#../.#./..#/##.',T:'###/.#./.#./.#./.#.',U:'#..#/#..#/#..#/#..#/.##.',V:'#.#/#.#/#.#/#.#/.#.',W:'#...#/#...#/#.#.#/##.##/#...#',X:'#.#/#.#/.#./#.#/#.#',Y:'#.#/#.#/.#./.#./.#.',Z:'###/..#/.#./#../###','Ä':'#..#/.##./#..#/####/#..#','Ö':'#..#/.##./#..#/#..#/.##.','Ü':'#..#/..../#..#/#..#/.##.','ß':'.##./#..#/#.#./#..#/#.#.',0:'###/#.#/#.#/#.#/###',1:'.#./##./.#./.#./###',2:'###/..#/###/#../###',3:'###/..#/.##/..#/###',4:'#.#/#.#/###/..#/..#',5:'###/#../###/..#/###',6:'###/#../###/#.#/###',7:'###/..#/.#./.#./.#.',8:'###/#.#/###/#.#/###',9:'###/#.#/###/..#/###','.':'././././#',',':'../../../.#/#.','!':'#/#/#/./#','?':'###/..#/.##/.../.#.','-':'.../.../###/.../...',':':'./#/./#/.',"'":'#/#/././.','+':'.../.#./###/.#./...','♥':'.#.#./#####/#####/.###./..#..','/':'..#/..#/.#./#../#..'};
 
 const FIELDS=[['stitches','Maschen',1,200],['ridges','Rippen',1,200],['w','Maschen (Breite)',5,400],['h','Schrifthöhe (Rippen)',5,60],['lw','Buchstabenbreite (0 = auto)',0,80],['sw','Strichstärke',1,12],['ls','Buchstabenabstand',0,12],['ws','Wortabstand',1,30],['lg','Zeilenabstand (Rippen)',0,40],['rm','Randmaschen je Seite',0,10],['mt','Leerrippen oben',0,60],['mb','Leerrippen unten',0,60]];
-const DEF={stitches:20,ridges:20,txt:'Liebe Wolle',fn:'s',w:40,h:7,lw:0,sw:1,ls:1,ws:3,lg:3,mt:3,mb:3,rm:1,al:'c',row:1,view:'f',auto:true,cell:0};
+const DEF={mark:null,stitches:20,ridges:20,txt:'Liebe Wolle',fn:'s',w:40,h:7,lw:0,sw:1,ls:1,ws:3,lg:3,mt:3,mb:3,rm:1,al:'c',row:1,view:'f',auto:true,cell:0};
 const KEY='strickschrift-v2';
 function loadMotifs(){
   try{
@@ -496,6 +497,9 @@ function lines(pred,isV,from,to,a0,a1,g0,w){
   for(let k=from;k<=to;k++){if(!pred(k))continue;const p=Math.round(g0+k*c)+(w%2?.5:0);if(isV){ctx.moveTo(p,a0);ctx.lineTo(p,a1)}else{ctx.moveTo(a0,p);ctx.lineTo(a1,p)}}
   ctx.stroke();
 }
+function markedColumn(){
+  return S.view==='b'?L.W-1-S.mark:S.mark;
+}
 function draw(){
   if(!L)return;
   const {W,R,grid}=L,dpr=geo.dpr,cw=cv.width/dpr,ch=cv.height/dpr;
@@ -515,6 +519,18 @@ function draw(){
   lines(j=>(W-j)%10===0||j===0,true,j0,j1,ya,yb,gx,2);lines(i=>(R-i)%10===0||i===0,false,i0,i1,xa,xb,gy,2);
   const k=Math.ceil(S.row/2),hy=gy+(R-k)*c;
   ctx.strokeStyle=cols.acc;ctx.lineWidth=3;ctx.strokeRect(gx-2,hy-1.5,gw+4,c+3);
+  if(S.mark!==null){
+    const x=gx+markedColumn()*c;
+    ctx.fillStyle=cols.acc;
+    ctx.fillRect(x,hy,c,c);
+    ctx.strokeStyle='#1f1a2e';
+    ctx.lineWidth=c>=10?2:1;
+    ctx.strokeRect(x+.5,hy+.5,c-1,c-1);
+    if(c>=10){
+      ctx.fillStyle=grid[(R-k)*W+S.mark]===1?cols.ink:cols.cell;
+      ctx.fillRect(x+c*.26,hy+c*.26,c*.48,c*.48);
+    }
+  }
   ctx.font='600 11px Archivo, system-ui, sans-serif';ctx.textBaseline='alphabetic';
   ctx.fillStyle=cols.bg;ctx.fillRect(0,0,cw,TM);
   ctx.fillStyle=cols.muted;ctx.textAlign='center';
@@ -560,13 +576,14 @@ function viewUI(){
     ?'<b>Rückreihe, gespiegelt:</b> von rechts nach links lesen. <span class="sw d"></span>links stricken <span class="sw"></span>rechts stricken'
     :'<b>Vorderseite:</b> so sieht dein Strickstück aus. <span class="sw d"></span>glattes Motiv <span class="sw"></span>kraus';
 }
-function setView(v){S.view=v;viewUI();save();draw()}
+function setView(v){S.view=v;viewUI();if(S.mark!==null)scrollToRow();save();draw()}
 $('vf').onclick=()=>setView('f');$('vb').onclick=()=>setView('b');
 
 function track(){
   const R=L.R,r=S.row,k=Math.ceil(r/2),back=r%2===0;
   $('rn').textContent=`Reihe ${r} von ${2*R}`;
   $('rs').textContent=`Rippe ${k} · `+(back?'Rückreihe, von rechts nach links':'Hinreihe');
+  $('stitch').textContent=S.mark===null?'':`Masche ${back?S.mark+1:L.W-S.mark} von ${L.W}`;
   const all=`<span class="chip">alles rechts · ${L.W} M</span>`;
   let h=all;
   if(back){const rr=runs(R-k);if(rr.some(o=>o.t==='li'))h=rr.map(o=>`<span class="chip ${o.t==='li'?'li':o.t==='re'?'re':'rd'}">${o.n} ${o.t}</span>`).join('')}
@@ -577,16 +594,20 @@ function track(){
 function scrollToRow(){
   const k=Math.ceil(S.row/2);
   wrap.scrollTop=TM+(L.R-k)*c+c/2-wrap.clientHeight/2;
-  if(geo.TW>wrap.clientWidth)wrap.scrollLeft=geo.TW;
+  if(geo.TW>wrap.clientWidth){
+    wrap.scrollLeft=S.mark===null?geo.TW:LM+(markedColumn()+.5)*c-wrap.clientWidth/2;
+  }
 }
 function setRow(r,scroll){
-  S.row=clamp(r,1,2*L.R);
+  const next=clamp(r,1,2*L.R);
+  if(next!==S.row)S.mark=null;
+  S.row=next;
   if(S.auto)S.view=S.row%2?'f':'b';
   viewUI();track();save();if(scroll)scrollToRow();draw();
 }
 $('prev').onclick=()=>setRow(S.row-1,true);
 $('next').onclick=()=>setRow(S.row+1,true);
-$('reset').onclick=()=>setRow(1,true);
+$('reset').onclick=()=>{S.mark=null;setRow(1,true)};
 document.addEventListener('keydown',e=>{
   if(!L||$('chartbox').hidden||e.target.closest('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.key==='ArrowRight'){e.preventDefault();setRow(S.row+1,true)}
@@ -596,7 +617,14 @@ cv.addEventListener('click',e=>{
   if(tool!=='move')return;
   const b=cv.getBoundingClientRect(),i=Math.floor((e.clientY-b.top-geo.gy)/c);
   if(e.clientY-b.top<TM||i<0||i>=L.R)return;
-  setRow(2*(L.R-i)-1,false);
+  const x=e.clientX-b.left,j=Math.floor((x-geo.gx)/c);
+  if(x<LM){setRow(2*(L.R-i)-1,false);return}
+  if(j<0||j>=L.W)return;
+  const col=S.view==='b'?L.W-1-j:j;
+  const sameRow=L.R-i===Math.ceil(S.row/2);
+  if(!sameRow)S.row=2*(L.R-i)-(S.view==='f'?1:0);
+  S.mark=sameRow&&S.mark===col?null:col;
+  track();save();draw();
 });
 function zoom(f){S.cell=f?clamp(Math.round(c*f),4,60):0;size();scrollToRow();draw();save()}
 $('zi').onclick=()=>zoom(1.3);$('zo').onclick=()=>zoom(1/1.3);$('zfit').onclick=()=>zoom(0);
@@ -624,6 +652,7 @@ function rebuild(){
   const previous=L?.key;
   L=S.image?layoutImage():layout();
   if(previous!==L.key)undo.length=redo.length=0;
+  if(S.row>2*L.R||S.mark>=L.W)S.mark=null;
   S.row=clamp(S.row,1,2*L.R);
   size();viewUI();track();info();draw();save();
 }
